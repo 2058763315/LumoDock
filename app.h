@@ -30,7 +30,10 @@ class PanelWindow;
 class CaptureItem;
 class ScreenshotOverlay;
 class Recorder;
+class GifRecorder;
+class ReplayBuffer;
 class RecordOverlay;
+class RecordCountdown;
 class RecordBar;
 class RecordFrame;
 class ColorPickerOverlay;
@@ -76,7 +79,16 @@ private:
     void onCaptureShortcut();
     void onRecordShortcut();                       // 录屏热键 / 托盘菜单：录制中再按一次即停止
     void startRecording(const QRect &globalLogical, const QString &screenName);
+    void beginRecording(const QRect &globalLogical, const QString &screenName); // 倒数结束后真正开始录制
     void cleanupRecording();                       // 关闭控制条与边框，回收录制线程
+    void onGifShortcut();                          // GIF 录制热键 / 快捷菜单 / 托盘工具栏
+    void startGifRecording(const QRect &globalLogical, const QString &screenName);
+    void beginGifRecording(const QRect &globalLogical, const QString &screenName);
+    void cleanupGifRecording();                    // 关闭控制条与边框，回收 GIF 录制线程
+    void setReplayEnabled(bool on);                // 回溯录制开关：启动 / 停止后台缓冲
+    void startReplayBuffer();                      // 按当前设置创建并启动回溯缓冲线程
+    void stopReplayBuffer();                       // 停止并回收回溯缓冲线程
+    void saveReplayClip(int seconds);              // 保存最近 seconds 秒回溯片段到录屏目录
     void enforceLimits();          // 自动清理：图片上限按挂绳 + 篮子合计，文字按条目数
 
     StateStore *store_;
@@ -102,9 +114,14 @@ private:
     QString activeCaptureHotkey_; // 当前已成功注册的区域截图热键
     QString activeRecordHotkey_;  // 当前已成功注册的录屏热键
     QString activePickerHotkey_;  // 当前已成功注册的取色器热键
+    QString activeGifHotkey_;     // 当前已成功注册的 GIF 录制热键
     ScreenshotOverlay *screenshot_ = nullptr;
     Recorder *recorder_ = nullptr;
+    GifRecorder *gifRecorder_ = nullptr;
+    bool gifCancelled_ = false;   // 用户在控制条点「取消」：停止后丢弃 GIF 文件
+    ReplayBuffer *replay_ = nullptr;
     RecordOverlay *recordOverlay_ = nullptr;
+    RecordCountdown *recordCountdown_ = nullptr;
     RecordBar *recordBar_ = nullptr;
     RecordFrame *recordFrame_ = nullptr;
     QRect recordRegion_;        // 正在录制/刚录制的区域（全局逻辑坐标）

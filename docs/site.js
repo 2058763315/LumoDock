@@ -1,7 +1,7 @@
-/* 图绳 PicRope 官网通用脚本：外观切换、滚动入场、侧栏高亮 */
+/* 灵坞 LumoDock 官网通用脚本：外观切换、滚动入场、侧栏高亮 */
 (function () {
   var root = document.documentElement;
-  var saved = localStorage.getItem('picrope-theme');
+  var saved = localStorage.getItem('lumodock-theme');
   var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   if (saved === 'dark' || (!saved && prefersDark)) root.classList.add('dark');
 
@@ -17,7 +17,7 @@
   if (btn) {
     btn.addEventListener('click', function () {
       root.classList.toggle('dark');
-      localStorage.setItem('picrope-theme', root.classList.contains('dark') ? 'dark' : 'light');
+      localStorage.setItem('lumodock-theme', root.classList.contains('dark') ? 'dark' : 'light');
       syncIcon();
     });
   }
@@ -72,10 +72,10 @@
         if (!rel || !rel.tag_name) return;
         var ver = String(rel.tag_name).replace(/^v/, '');
         dlLinks.forEach(function (a) {
-          var suffix = a.getAttribute('data-asset') === 'setup' ? '-Setup.exe' : '-win64.zip';
+          var suffix = a.getAttribute('data-asset') === 'setup' ? '-x64-setup.exe' : '-win64.zip';
           // 直接指向发行版附件，点击即开始下载
           a.href = 'https://github.com/2058763315/qt_PicRope/releases/download/' +
-            encodeURIComponent(rel.tag_name) + '/PicRope-' + encodeURIComponent(ver) + suffix;
+            encodeURIComponent(rel.tag_name) + '/LumoDock-' + encodeURIComponent(ver) + suffix;
         });
       })
       .catch(function () {});

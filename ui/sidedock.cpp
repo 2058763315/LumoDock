@@ -3,27 +3,33 @@
 #include <QCursor>
 #include <QDateTime>
 #include <QEnterEvent>
+#include <QFont>
+#include <QFrame>
 #include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QIcon>
+#include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
 #include <QPropertyAnimation>
+#include <QPushButton>
 #include <QScreen>
 #include <QStringList>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <cmath>
+#include <functional>
 
 #include "state.h"
 #include "themes.h"
 
 namespace {
 
-QIcon glyphIcon(const QString &kind)
+QIcon glyphIcon(const QString &kind, bool accent = false)
 {
-    const QColor ink = UiMode::color("#3C4654", "#C9D2E2");
+    const QColor ink = accent ? Accent::base() : UiMode::color("#3C4654", "#C9D2E2");
     QPixmap pm(40, 40);
     pm.fill(Qt::transparent);
     QPainter p(&pm);
@@ -100,6 +106,32 @@ QIcon glyphIcon(const QString &kind)
         p.drawEllipse(QPointF(20, 20), 5.2, 5.2);
         p.setPen(QPen(ink, 3.4));
         p.setBrush(Qt::NoBrush);
+    } else if (kind == QLatin1String("gif")) {
+        // GIF 录制：圆角画框 + GIF 字样
+        p.setPen(QPen(ink, 2.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawRoundedRect(QRectF(5, 9, 30, 22), 5.0, 5.0);
+        QFont f = p.font();
+        f.setBold(true);
+        f.setPixelSize(12);
+        p.setFont(f);
+        p.setPen(ink);
+        p.drawText(QRectF(5, 9, 30, 22), Qt::AlignCenter, QStringLiteral("GIF"));
+    } else if (kind == QLatin1String("replay")) {
+        // 回溯录制：双左三角（倒带 / 回放）
+        p.setPen(QPen(ink, 2.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        QPainterPath t1;
+        t1.moveTo(18, 11);
+        t1.lineTo(8, 20);
+        t1.lineTo(18, 29);
+        t1.closeSubpath();
+        QPainterPath t2;
+        t2.moveTo(31, 11);
+        t2.lineTo(21, 20);
+        t2.lineTo(31, 29);
+        t2.closeSubpath();
+        p.drawPath(t1);
+        p.drawPath(t2);
     } else if (kind == QLatin1String("picker")) {
         p.save();
         p.translate(20, 20);
@@ -180,6 +212,64 @@ private:
     bool hovered_ = false;
 };
 
+// 回溯录制时长选择弹层：点击快捷菜单的「回溯录制」后贴着按钮弹出
+class ReplayDurationPopup : public QWidget
+{
+public:
+    ReplayDurationPopup(QWidget *parent, const QVector<QPair<QString, int>> &choices,
+                        std::function<void(int)> onPick)
+        : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint),
+          onPick_(std::move(onPick))
+    {
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_DeleteOnClose);
+        auto *outer = new QVBoxLayout(this);
+        outer->setContentsMargins(10, 10, 10, 10);
+        auto *card = new QFrame(this);
+        card->setObjectName(QStringLiteral("replayDurationCard"));
+        card->setStyleSheet(QStringLiteral(
+            "QFrame#replayDurationCard{background:%1;border:1px solid %2;border-radius:16px;}"
+            "QLabel#replayTitle{color:%3;font-size:12px;font-weight:600;}"
+            "QPushButton{background:%4;border:none;border-radius:10px;padding:0 14px;"
+            "min-height:36px;color:%5;font-size:13px;font-weight:600;}"
+            "QPushButton:hover{background:%6;color:%7;}")
+            .arg(UiMode::pick("#FFFFFF", "#222B3A"),
+                 UiMode::pick("#DCE4F0", "#3A475D"),
+                 UiMode::pick("#7D8797", "#8B95A8"),
+                 UiMode::pick("#F1F5FB", "#2B3445"),
+                 UiMode::pick("#2A364A", "#DDE7F5"),
+                 Accent::softHex(),
+                 Accent::softTextHex()));
+        outer->addWidget(card);
+        auto *col = new QVBoxLayout(card);
+        col->setContentsMargins(12, 10, 12, 12);
+        col->setSpacing(8);
+        auto *title = new QLabel(tr("回溯录制"), card);
+        title->setObjectName(QStringLiteral("replayTitle"));
+        col->addWidget(title);
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(8);
+        for (const auto &choice : choices) {
+            auto *btn = new QPushButton(choice.first, card);
+            btn->setCursor(Qt::PointingHandCursor);
+            btn->setFocusPolicy(Qt::NoFocus);
+            btn->setFixedHeight(36);
+            const int value = choice.second;
+            connect(btn, &QPushButton::clicked, this, [this, value]{
+                if (onPick_) onPick_(value);
+                close();
+            });
+            row->addWidget(btn);
+        }
+        col->addLayout(row);
+        adjustSize();
+    }
+
+private:
+    std::function<void(int)> onPick_;
+};
+
 } // namespace
 
 SideDock::SideDock(StateStore *store, QWidget *parent)
@@ -193,7 +283,7 @@ SideDock::SideDock(StateStore *store, QWidget *parent)
     layout->setContentsMargins(8, 8, 8, 8);
     layout->setSpacing(4);
 
-    auto addButton = [&](const QString &glyph, const QString &tip, auto signal) {
+    auto addButton = [&](const QString &glyph, const QString &tip, std::function<void()> onTrigger) {
         auto *btn = new SideDockButton(this);
         btn->setAutoRaise(true);
         btn->setIconSize(QSize(20, 20));
@@ -203,21 +293,23 @@ SideDock::SideDock(StateStore *store, QWidget *parent)
         btn->setIcon(glyphIcon(glyph));
         btn->setToolTip(tip);
         btn->setStyleSheet(buttonStyle());
-        connect(btn, &QToolButton::clicked, this, signal);
+        connect(btn, &QToolButton::clicked, this, [onTrigger]{ onTrigger(); });
         layout->addWidget(btn, 0, Qt::AlignHCenter);
         buttons_.append(btn);
         return btn;
     };
 
-    addButton(QStringLiteral("basket"), tr("图片篮子"), &SideDock::basketRequested);
-    addButton(QStringLiteral("texts"), tr("文字笔记"), &SideDock::textsRequested);
-    addButton(QStringLiteral("recordings"), tr("录屏胶卷"), &SideDock::recordingsRequested);
-    addButton(QStringLiteral("colors"), tr("取色记录"), &SideDock::colorHistoryRequested);
-    addButton(QStringLiteral("collage"), tr("拼图"), &SideDock::collageRequested);
-    addButton(QStringLiteral("screenshot"), tr("区域截图"), &SideDock::captureRequested);
-    addButton(QStringLiteral("record"), tr("录屏"), &SideDock::recordRequested);
-    addButton(QStringLiteral("picker"), tr("取色器"), &SideDock::colorPickerRequested);
-    addButton(QStringLiteral("gear"), tr("设置"), &SideDock::settingsRequested);
+    addButton(QStringLiteral("basket"), tr("图片篮子"), [this]{ emit basketRequested(); });
+    addButton(QStringLiteral("texts"), tr("文字笔记"), [this]{ emit textsRequested(); });
+    addButton(QStringLiteral("recordings"), tr("录屏胶卷"), [this]{ emit recordingsRequested(); });
+    addButton(QStringLiteral("colors"), tr("取色记录"), [this]{ emit colorHistoryRequested(); });
+    addButton(QStringLiteral("collage"), tr("拼图"), [this]{ emit collageRequested(); });
+    addButton(QStringLiteral("screenshot"), tr("区域截图"), [this]{ emit captureRequested(); });
+    addButton(QStringLiteral("record"), tr("录屏"), [this]{ emit recordRequested(); });
+    addButton(QStringLiteral("gif"), tr("GIF 录制"), [this]{ emit gifRequested(); });
+    addButton(QStringLiteral("replay"), tr("回溯录制"), [this]{ showReplayPopup(); });
+    addButton(QStringLiteral("picker"), tr("取色器"), [this]{ emit colorPickerRequested(); });
+    addButton(QStringLiteral("gear"), tr("设置"), [this]{ emit settingsRequested(); });
 
     adjustSize();
     setFixedSize(56, layout->sizeHint().height());
@@ -258,10 +350,14 @@ void SideDock::refreshUiMode()
     const QStringList glyphs = {
         QStringLiteral("basket"), QStringLiteral("texts"), QStringLiteral("recordings"),
         QStringLiteral("colors"), QStringLiteral("collage"), QStringLiteral("screenshot"),
-        QStringLiteral("record"), QStringLiteral("picker"), QStringLiteral("gear")
+        QStringLiteral("record"), QStringLiteral("gif"), QStringLiteral("replay"),
+        QStringLiteral("picker"), QStringLiteral("gear")
     };
     for (int i = 0; i < buttons_.size() && i < glyphs.size(); ++i) {
-        buttons_.at(i)->setIcon(glyphIcon(glyphs.at(i)));
+        const bool replayActive = glyphs.at(i) == QLatin1String("replay")
+            && store_ && store_->state.replayEnabled;
+        const bool gifActive = glyphs.at(i) == QLatin1String("gif") && gifRecording_;
+        buttons_.at(i)->setIcon(glyphIcon(glyphs.at(i), replayActive || gifActive));
         buttons_.at(i)->setStyleSheet(buttonStyle());
     }
     update();
@@ -269,22 +365,41 @@ void SideDock::refreshUiMode()
 
 void SideDock::refreshMenuButtons()
 {
-    if (!store_ || buttons_.size() < 9) return;
+    if (!store_ || buttons_.size() < 11) return;
     const SavedState &s = store_->state;
-    const bool visible[9] = {
+    const bool visible[11] = {
         s.ropeShowBasket, s.ropeShowTexts, s.ropeShowRecordings,
         s.ropeShowColorHistory, s.ropeShowCollage, s.ropeShowCapture,
-        s.ropeShowRecord, s.ropeShowColorPicker, s.ropeShowSettings
+        s.ropeShowRecord, s.ropeShowGif, s.ropeShowReplay, s.ropeShowColorPicker,
+        s.ropeShowSettings
     };
     int count = 0;
-    for (int i = 0; i < 9; ++i) {
+    for (int i = 0; i < 11; ++i) {
         buttons_.at(i)->setVisible(visible[i]);
         if (visible[i]) ++count;
+    }
+    // 回溯录制：开启时图标用主题色高亮，点击后在按钮旁弹出时长选择
+    if (QToolButton *replayBtn = buttons_.at(8)) {
+        replayBtn->setIcon(glyphIcon(QStringLiteral("replay"), s.replayEnabled));
+        replayBtn->setToolTip(s.replayEnabled
+            ? tr("回溯录制 · 选择时长保存") : tr("回溯录制"));
+    }
+    // GIF 录制：录制中高亮图标并提示再次点击停止
+    if (QToolButton *gifBtn = buttons_.at(7)) {
+        gifBtn->setIcon(glyphIcon(QStringLiteral("gif"), gifRecording_));
+        gifBtn->setToolTip(gifRecording_ ? tr("停止 GIF 录制") : tr("GIF 录制"));
     }
     const int height = count > 0 ? 16 + count * 40 + (count - 1) * 4 : 16;
     setFixedSize(56, height);
     if (count == 0 && shown_) forceHidden();
     update();
+}
+
+void SideDock::setGifRecording(bool on)
+{
+    if (gifRecording_ == on) return;
+    gifRecording_ = on;
+    refreshMenuButtons();
 }
 
 void SideDock::paintEvent(QPaintEvent *)
@@ -397,4 +512,43 @@ void SideDock::hideDock()
     anim_->setStartValue(pos());
     anim_->setEndValue(QPoint(targetX, y()));
     anim_->start();
+}
+
+void SideDock::showReplayPopup()
+{
+    if (!store_) return;
+    if (!store_->state.replayEnabled) {
+        emit replayDisabledRequested();
+        return;
+    }
+    QToolButton *btn = buttons_.size() > 8 ? buttons_.at(8) : nullptr;
+    if (!btn) return;
+    const QVector<QPair<QString, int>> choices = {
+        { tr("10 秒"), 10 }, { tr("30 秒"), 30 }, { tr("1 分钟"), 60 }
+    };
+    holdOpen_ = true;   // 选择时长期间保持快捷菜单展开，避免弹层还没选完菜单就收起
+    auto *popup = new ReplayDurationPopup(this, choices, [this](int seconds){
+        emit replayRequested(seconds);
+    });
+    connect(popup, &QObject::destroyed, this, [this]{
+        holdOpen_ = false;
+        awaySince_ = -1;
+    });
+    popup->adjustSize();
+    const QRect br(btn->mapToGlobal(QPoint(0, 0)), btn->size());
+    const QRect dockGeom(mapToGlobal(QPoint(0, 0)), size());
+    int x = leftSide_ ? dockGeom.right() + 10 : dockGeom.left() - popup->width() - 10;
+    int y = br.center().y() - popup->height() / 2;
+    QScreen *screen = QGuiApplication::screenAt(br.center());
+    if (!screen) screen = QGuiApplication::primaryScreen();
+    if (screen) {
+        const QRect avail = screen->availableGeometry();
+        x = qBound(avail.left() + 8, x,
+                   qMax(avail.left() + 8, avail.right() - popup->width() - 8));
+        y = qBound(avail.top() + 8, y,
+                   qMax(avail.top() + 8, avail.bottom() - popup->height() - 8));
+    }
+    popup->move(x, y);
+    popup->show();
+    popup->raise();
 }

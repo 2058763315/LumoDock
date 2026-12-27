@@ -105,6 +105,42 @@
         <source>图片 (*.png *.jpg *.jpeg *.bmp);;所有文件 (*)</source>
         <translation>Images (*.png *.jpg *.jpeg *.bmp);;All files (*)</translation>
     </message>
+    <message>
+        <source>回溯录制</source>
+        <translation>Replay</translation>
+    </message>
+    <message>
+        <source>回溯_%1.mp4</source>
+        <translation>Replay_%1.mp4</translation>
+    </message>
+    <message>
+        <source>已开启，点击快捷菜单或托盘「工具栏 → 回溯录制」选择时长保存</source>
+        <translation>On. Click Replay in the Quick menu or tray Tools → Replay and pick a duration to save</translation>
+    </message>
+    <message>
+        <source>已关闭</source>
+        <translation>Off</translation>
+    </message>
+    <message>
+        <source>保存失败：%1</source>
+        <translation>Save failed: %1</translation>
+    </message>
+    <message>
+        <source>已保存最近 %1 秒片段：%2</source>
+        <translation>Saved the last %1 seconds: %2</translation>
+    </message>
+    <message>
+        <source>回溯录制未开启，请先在「设置 → 录屏」中开启</source>
+        <translation>Replay is off. Turn it on in Settings → Record first</translation>
+    </message>
+    <message>
+        <source>请先在「设置 → 录屏」中开启「回溯录制」</source>
+        <translation>Turn on Replay in Settings → Record first</translation>
+    </message>
+    <message>
+        <source>GIF 录制</source>
+        <translation>GIF Recording</translation>
+    </message>
 </context>
 <context>
     <name>AppDialog</name>
@@ -480,18 +516,18 @@
     <message>
         <location filename="../main.cpp" line="54"/>
         <location filename="../main.cpp" line="97"/>
-        <source>图绳</source>
-        <translation>PicRope</translation>
+        <source>灵坞</source>
+        <translation>LumoDock</translation>
     </message>
     <message>
         <location filename="../main.cpp" line="55"/>
-        <source>图绳已在运行。</source>
-        <translation>PicRope is already running.</translation>
+        <source>灵坞已在运行。</source>
+        <translation>LumoDock is already running.</translation>
     </message>
     <message>
         <location filename="../main.cpp" line="98"/>
-        <source>图绳启动失败，请查看 data/error.log。</source>
-        <translation>Failed to start PicRope. See data/error.log.</translation>
+        <source>灵坞启动失败，请查看 data/error.log。</source>
+        <translation>Failed to start LumoDock. See data/error.log.</translation>
     </message>
     <message>
         <location filename="../ui/screenshot.cpp" line="85"/>
@@ -847,6 +883,33 @@
         <location filename="../ui/record.cpp" line="468"/>
         <source>移动鼠标识别窗口 · 拖拽选择录制区域 · Esc 取消</source>
         <translation>Move the mouse to detect a window · drag to select an area · Esc to cancel</translation>
+    </message>
+    <message>
+        <source>延时录制</source>
+        <translation>Delay</translation>
+    </message>
+    <message>
+        <source>开始录制前在屏幕中央显示倒数，0 表示立即开始</source>
+        <translation>Show a countdown in the center of the screen before recording starts; 0 starts immediately</translation>
+    </message>
+    <message>
+        <source>按 Esc 取消</source>
+        <translation>Press Esc to cancel</translation>
+    </message>
+    <message>
+        <source>GIF 录制</source>
+        <translation>GIF Recording</translation>
+    </message>
+</context>
+<context>
+    <name>RecordCountdown</name>
+    <message>
+        <source>延时录制</source>
+        <translation>Delay</translation>
+    </message>
+    <message>
+        <source>按 Esc 取消</source>
+        <translation>Press Esc to cancel</translation>
     </message>
 </context>
 <context>
@@ -1478,9 +1541,8 @@
         <translation>Features</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="941"/>
-        <source>仅影响挂图</source>
-        <translation>Hung images only</translation>
+        <source>启用和关闭挂绳功能</source>
+        <translation>Enable or disable the rope</translation>
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="960"/>
@@ -1691,9 +1753,61 @@
         <translation>Keep selection</translation>
     </message>
     <message>
+        <source>使用模式</source>
+        <translation>Usage mode</translation>
+    </message>
+    <message>
+        <source>快捷打开或关闭挂绳、快捷菜单与启动菜单</source>
+        <translation>Quickly open or close the rope, Quick menu and Launch menu</translation>
+    </message>
+    <message>
+        <source>全部</source>
+        <translation>All</translation>
+    </message>
+    <message>
+        <source>仅一个</source>
+        <translation>Single</translation>
+    </message>
+    <message>
+        <source>组合</source>
+        <translation>Combinations</translation>
+    </message>
+    <message>
+        <source>全部关闭</source>
+        <translation>All off</translation>
+    </message>
+    <message>
+        <source>全部打开</source>
+        <translation>All on</translation>
+    </message>
+    <message>
+        <source>只打开挂绳</source>
+        <translation>Rope only</translation>
+    </message>
+    <message>
+        <source>只打开快捷菜单</source>
+        <translation>Quick menu only</translation>
+    </message>
+    <message>
+        <source>只打开启动菜单</source>
+        <translation>Launch menu only</translation>
+    </message>
+    <message>
+        <source>打开挂绳和快捷菜单</source>
+        <translation>Rope + Quick menu</translation>
+    </message>
+    <message>
+        <source>打开挂绳和启动菜单</source>
+        <translation>Rope + Launch menu</translation>
+    </message>
+    <message>
+        <source>打开快捷菜单和启动菜单</source>
+        <translation>Quick menu + Launch menu</translation>
+    </message>
+    <message>
         <location filename="../ui/settings.cpp" line="919"/>
-        <source>开机时自动启动图绳</source>
-        <translation>Start PicRope at login</translation>
+        <source>开机时自动启动灵坞</source>
+        <translation>Start LumoDock at login</translation>
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="1213"/>
@@ -1708,8 +1822,8 @@
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="1229"/>
-        <source>界面语言将在重启后生效，是否立即重启图绳？</source>
-        <translation>The interface language will take effect after restart. Restart PicRope now?</translation>
+        <source>界面语言将在重启后生效，是否立即重启灵坞？</source>
+        <translation>The interface language will take effect after restart. Restart LumoDock now?</translation>
     </message>
     <message>
         <source>请按下新的快捷键组合（需包含 Ctrl / Alt / Shift / Win），按 Esc 取消</source>
@@ -1811,8 +1925,8 @@
         <translation>Dark</translation>
     </message>
     <message>
-        <source>界面主题将在重启后生效，是否立即重启图绳？</source>
-        <translation type="vanished">The interface theme takes effect after restart. Restart PicRope now?</translation>
+        <source>界面主题将在重启后生效，是否立即重启灵坞？</source>
+        <translation type="vanished">The interface theme takes effect after restart. Restart LumoDock now?</translation>
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="2467"/>
@@ -1973,8 +2087,8 @@
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="3051"/>
-        <source>数据已导入，需要重启图绳才能完全生效，是否立即重启？</source>
-        <translation>Data imported. PicRope must restart for the changes to take full effect. Restart now?</translation>
+        <source>数据已导入，需要重启灵坞才能完全生效，是否立即重启？</source>
+        <translation>Data imported. LumoDock must restart for the changes to take full effect. Restart now?</translation>
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="3084"/>
@@ -1995,8 +2109,8 @@
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="3113"/>
-        <source>已恢复默认设置，重启后完全生效，是否立即重启图绳？</source>
-        <translation>Settings have been reset to defaults and take full effect after a restart. Restart PicRope now?</translation>
+        <source>已恢复默认设置，重启后完全生效，是否立即重启灵坞？</source>
+        <translation>Settings have been reset to defaults and take full effect after a restart. Restart LumoDock now?</translation>
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="866"/>
@@ -2339,7 +2453,7 @@
     <message>
         <location filename="../ui/settings.cpp" line="1943"/>
         <source>程序内置的是百度翻译接口，默认账号仅用于「百度翻译」；切换到 DeepL 需填写自己的 API Key。替换百度翻译的 appid 与密钥后无法恢复默认（除非重装软件）。</source>
-        <translation>PicRope bundles the Baidu Translate API. Its built-in account is only used for Baidu Translate; switching to DeepL requires your own API Key. Replaced Baidu appid and secret key values cannot be restored without reinstalling.</translation>
+        <translation>LumoDock bundles the Baidu Translate API. Its built-in account is only used for Baidu Translate; switching to DeepL requires your own API Key. Replaced Baidu appid and secret key values cannot be restored without reinstalling.</translation>
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="2627"/>
@@ -2453,6 +2567,42 @@
         <translation type="vanished">Also records the default microphone and mixes it with system audio; skipped when no microphone is available</translation>
     </message>
     <message>
+        <source>延时录制</source>
+        <translation>Delay</translation>
+    </message>
+    <message>
+        <source>开始录制前在屏幕中央显示倒数，0 表示立即开始</source>
+        <translation>Show a countdown in the center of the screen before recording starts; 0 starts immediately</translation>
+    </message>
+    <message>
+        <source>秒</source>
+        <translation>s</translation>
+    </message>
+    <message>
+        <source>延时录制时长需在 0 ~ 10 秒之间。</source>
+        <translation>Recording delay must be between 0 and 10 seconds.</translation>
+    </message>
+    <message>
+        <source>回溯录制</source>
+        <translation>Replay</translation>
+    </message>
+    <message>
+        <source>回溯时长</source>
+        <translation>Replay duration</translation>
+    </message>
+    <message>
+        <source>开启后在后台保留最近 1 分钟内的画面与声音，点击快捷菜单或托盘「工具栏 → 回溯录制」选择时长即可保存</source>
+        <translation>Keeps the last minute of screen and audio in the background; click Replay in the Quick menu or tray Tools → Replay and pick a duration to save</translation>
+    </message>
+    <message>
+        <source>回溯录制保留的最近时长，保存时输出这一段时间</source>
+        <translation>How many recent seconds Replay keeps; the saved clip covers this period</translation>
+    </message>
+    <message>
+        <source>保存回溯</source>
+        <translation>Save replay</translation>
+    </message>
+    <message>
         <location filename="../ui/settings.cpp" line="1495"/>
         <source>保存位置</source>
         <translation>Save to</translation>
@@ -2543,7 +2693,7 @@
     <message>
         <location filename="../ui/settings.cpp" line="2795"/>
         <source>发现 %1 张未被软件记录引用的图片，共 %2。这些图片将移入回收站，是否继续？</source>
-        <translation>Found %1 images not referenced by PicRope (%2 total). They will be moved to the Recycle Bin. Continue?</translation>
+        <translation>Found %1 images not referenced by LumoDock (%2 total). They will be moved to the Recycle Bin. Continue?</translation>
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="2807"/>
@@ -2562,7 +2712,7 @@
     </message>
     <message>
         <source>将清空挂绳和图片篮子中的全部图片。软件数据目录内的图片会移入回收站，外部原图不会删除。</source>
-        <translation type="vanished">This will remove all images from the rope and image basket. Images in PicRope&apos;s data folder will be moved to the Recycle Bin; external source files will be kept. Continue?</translation>
+        <translation type="vanished">This will remove all images from the rope and image basket. Images in LumoDock&apos;s data folder will be moved to the Recycle Bin; external source files will be kept. Continue?</translation>
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="2829"/>
@@ -2582,7 +2732,7 @@
     <message>
         <location filename="../ui/settings.cpp" line="2865"/>
         <source>发现 %1 个不受软件控制的视频，共 %2。这些视频将移入回收站，是否继续？</source>
-        <translation>Found %1 videos not managed by PicRope, %2 in total. They will be moved to the Recycle Bin. Continue?</translation>
+        <translation>Found %1 videos not managed by LumoDock, %2 in total. They will be moved to the Recycle Bin. Continue?</translation>
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="2880"/>
@@ -2622,7 +2772,7 @@
     <message>
         <location filename="../ui/settings.cpp" line="3065"/>
         <source>说明：清除无关图片与清除无关视频只清理不受软件控制、通过移动或复制等方式放入对应文件夹的图片或视频。</source>
-        <translation>Note: Clear unrelated images and Clear unrelated videos only remove images or videos not managed by PicRope that were placed in the corresponding folder by moving, copying, or other means.</translation>
+        <translation>Note: Clear unrelated images and Clear unrelated videos only remove images or videos not managed by LumoDock that were placed in the corresponding folder by moving, copying, or other means.</translation>
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="3138"/>
@@ -2784,6 +2934,18 @@
     <message>
         <source>有 %1 个快捷方式无法移除。</source>
         <translation>%1 shortcut(s) could not be removed.</translation>
+    </message>
+    <message>
+        <source>挂绳样式</source>
+        <translation>Rope Style</translation>
+    </message>
+    <message>
+        <source>切换挂绳与图片卡片的整体风格</source>
+        <translation>Change the overall style of the rope and image cards</translation>
+    </message>
+    <message>
+        <source>GIF 录制</source>
+        <translation>GIF Recording</translation>
     </message>
 </context>
 <context>
@@ -3252,8 +3414,8 @@
     <name>TrayController</name>
     <message>
         <location filename="../ui/tray.cpp" line="37"/>
-        <source>图绳 PicRope</source>
-        <translation>PicRope</translation>
+        <source>灵坞</source>
+        <translation>LumoDock</translation>
     </message>
     <message>
         <location filename="../ui/tray.cpp" line="63"/>
@@ -3340,6 +3502,22 @@
         <translation>Color picker</translation>
     </message>
     <message>
+        <source>回溯录制</source>
+        <translation>Replay</translation>
+    </message>
+    <message>
+        <source>10 秒</source>
+        <translation>10 s</translation>
+    </message>
+    <message>
+        <source>30 秒</source>
+        <translation>30 s</translation>
+    </message>
+    <message>
+        <source>1 分钟</source>
+        <translation>1 min</translation>
+    </message>
+    <message>
         <location filename="../ui/tray.cpp" line="94"/>
         <source>区域截图…</source>
         <translation>Region Screenshot…</translation>
@@ -3356,12 +3534,20 @@
     </message>
     <message>
         <location filename="../ui/tray.cpp" line="100"/>
-        <source>退出图绳</source>
-        <translation>Exit PicRope</translation>
+        <source>退出灵坞</source>
+        <translation>Exit LumoDock</translation>
     </message>
     <message>
         <source>取色记录…</source>
         <translation>Color History…</translation>
+    </message>
+    <message>
+        <source>GIF 录制</source>
+        <translation>GIF Recording</translation>
+    </message>
+    <message>
+        <source>停止 GIF 录制</source>
+        <translation>Stop GIF Recording</translation>
     </message>
 </context>
 <context>
@@ -3534,12 +3720,40 @@ Last %4</translation>
         <translation>Screen Recording</translation>
     </message>
     <message>
+        <source>回溯录制</source>
+        <translation>Replay</translation>
+    </message>
+    <message>
+        <source>回溯录制 · 选择时长保存</source>
+        <translation>Replay · choose a duration to save</translation>
+    </message>
+    <message>
+        <source>10 秒</source>
+        <translation>10 s</translation>
+    </message>
+    <message>
+        <source>30 秒</source>
+        <translation>30 s</translation>
+    </message>
+    <message>
+        <source>1 分钟</source>
+        <translation>1 min</translation>
+    </message>
+    <message>
         <source>取色器</source>
         <translation>Color Picker</translation>
     </message>
     <message>
         <source>设置</source>
         <translation>Settings</translation>
+    </message>
+    <message>
+        <source>GIF 录制</source>
+        <translation>GIF Recording</translation>
+    </message>
+    <message>
+        <source>停止 GIF 录制</source>
+        <translation>Stop GIF Recording</translation>
     </message>
 </context>
 <context>
@@ -3734,6 +3948,37 @@ Last %4</translation>
     <message>
         <source>已保存：%1</source>
         <translation>Saved: %1</translation>
+    </message>
+</context>
+<context>
+    <name>ReplayBuffer</name>
+    <message>
+        <source>无法获取屏幕画面</source>
+        <translation>Unable to capture the screen</translation>
+    </message>
+    <message>
+        <source>无法创建回溯画面缓冲</source>
+        <translation>Unable to create the replay frame buffer</translation>
+    </message>
+    <message>
+        <source>回溯缓冲尚未采集到画面</source>
+        <translation>No frames captured in the replay buffer yet</translation>
+    </message>
+    <message>
+        <source>回溯画面解码失败</source>
+        <translation>Failed to decode a replay frame</translation>
+    </message>
+    <message>
+        <source>无法初始化系统编码器</source>
+        <translation>Unable to initialize the system encoder</translation>
+    </message>
+    <message>
+        <source>写入回溯音频失败</source>
+        <translation>Failed to write replay audio</translation>
+    </message>
+    <message>
+        <source>写入回溯视频失败</source>
+        <translation>Failed to write replay video</translation>
     </message>
 </context>
 </TS>

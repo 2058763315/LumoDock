@@ -1,6 +1,5 @@
 // =====================================================================
-//  main.cpp — 图绳 PicRope（C++/Qt 重构版）入口
-//  原 C#/WPF 项目：D:\daima\0001\PicRope
+//  main.cpp — 灵坞 LumoDock 入口
 // =====================================================================
 
 #include <QApplication>
@@ -21,10 +20,10 @@
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
-    QApplication::setApplicationName(QStringLiteral("PicRope"));
-    QApplication::setApplicationVersion(QStringLiteral("1.2.1"));
-    QApplication::setApplicationDisplayName(QStringLiteral("图绳 PicRope"));
-    QApplication::setOrganizationName(QStringLiteral("PicRope"));
+    QApplication::setApplicationName(QStringLiteral("LumoDock"));
+    QApplication::setApplicationVersion(QStringLiteral("2.0.0"));
+    QApplication::setApplicationDisplayName(QStringLiteral("灵坞 LumoDock"));
+    QApplication::setOrganizationName(QStringLiteral("LumoDock"));
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/app.ico")));
 
     // 统一界面字体：优先用中文界面字体，避免自绘文字在英文默认字体下走回退
@@ -46,13 +45,13 @@ int main(int argc, char *argv[])
 
     // 单实例：崩溃后留下的锁文件可被清理，避免再也无法启动
     const QString lockPath = QStandardPaths::writableLocation(QStandardPaths::TempLocation)
-        + QStringLiteral("/picrope.lock");
+        + QStringLiteral("/lumodock.lock");
     QLockFile lock(lockPath);
     if (!lock.tryLock(100)) {
         lock.removeStaleLockFile();
         if (!lock.tryLock(100)) {
-            QMessageBox::information(nullptr, QObject::tr("图绳"),
-                                     QObject::tr("图绳已在运行。"));
+            QMessageBox::information(nullptr, QObject::tr("灵坞"),
+                                     QObject::tr("灵坞已在运行。"));
             return 0;
         }
     }
@@ -71,10 +70,13 @@ int main(int argc, char *argv[])
     QTranslator translator;
     if (lang == QLatin1String("en")) {
         const QString qmPath = QCoreApplication::applicationDirPath()
-            + QStringLiteral("/translations/PicRope_en.qm");
+            + QStringLiteral("/translations/LumoDock_en.qm");
         if (translator.load(qmPath))
             app.installTranslator(&translator);
     }
+    // 品牌显示名随界面语言切换：中文「灵坞」/ 英文「LumoDock」
+    QApplication::setApplicationDisplayName(
+        lang == QLatin1String("en") ? QStringLiteral("LumoDock") : QStringLiteral("灵坞"));
     // Qt 基础模块翻译：QMessageBox 标准按钮在中文界面显示「是 / 否 / 确定」
     // Qt 6 将 QWidget / QMessageBox 翻译放在 qtbase，qt_zh_CN.qm 本身不包含这些文本
     QTranslator qtTranslator;
@@ -94,8 +96,8 @@ int main(int argc, char *argv[])
 
     AppController controller(&store);
     if (!controller.start()) {
-        QMessageBox::critical(nullptr, QObject::tr("图绳"),
-                              QObject::tr("图绳启动失败，请查看 data/error.log。"));
+        QMessageBox::critical(nullptr, QObject::tr("灵坞"),
+                              QObject::tr("灵坞启动失败，请查看 data/error.log。"));
         return 1;
     }
     controller.applyTextRendering();   // 按设置应用文字渲染方式（平滑 / 清晰）

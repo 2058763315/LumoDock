@@ -14,7 +14,7 @@
 namespace {
 const char *kApiUrl =
     "https://api.github.com/repos/2058763315/qt_PicRope/releases/latest";
-const char *kUserAgent = "PicRope-Updater";
+const char *kUserAgent = "LumoDock-Updater";
 }
 
 UpdateChecker::UpdateChecker(QObject *parent)
@@ -140,7 +140,7 @@ void UpdateChecker::download(const QUrl &url)
     }
 
     QString name = url.fileName();
-    if (name.isEmpty()) name = QStringLiteral("PicRope-Setup.exe");
+    if (name.isEmpty()) name = QStringLiteral("LumoDock-Setup.exe");
     dlPath_ = QStandardPaths::writableLocation(QStandardPaths::TempLocation)
         + QLatin1Char('/') + name;
 

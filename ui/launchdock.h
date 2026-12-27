@@ -7,11 +7,12 @@
 
 #include <QWidget>
 #include <QRect>
+#include <QPixmap>
 #include <QStringList>
 #include <QVector>
 
 class QTimer;
-class QPropertyAnimation;
+class QVariantAnimation;
 class QGridLayout;
 class QFileSystemWatcher;
 class QToolButton;
@@ -31,6 +32,7 @@ public:
     bool isShownNow() const { return shown_; }
     QRect dockRect() const;
     void forceHidden();
+    void prewarm();          // 启动后空闲时预热窗口与图标，消除首次唤醒卡顿
     void refreshUiMode();
     void refreshShortcuts();
 
@@ -45,6 +47,9 @@ private:
     void tick();
     void showOnSide(bool left);
     void hideDock();
+    void setSlideOffset(qreal offset);   // 滑出 / 收回动画：窗口不动，只平移内容层
+    QPixmap captureSnapshot();           // 把当前完整外观截成静态图，动画期间只做贴图
+    void finishSlide();                  // 滑出动画结束：撤掉快照，恢复真实控件交互
     void updateDockSize();
     void chooseShortcuts();
     void addFiles(const QStringList &sources);
@@ -59,7 +64,8 @@ private:
     StateStore *store_;
     QTimer *timer_ = nullptr;
     QTimer *watchTimer_ = nullptr;
-    QPropertyAnimation *anim_ = nullptr;
+    QVariantAnimation *anim_ = nullptr;
+    QWidget *content_ = nullptr;
     QWidget *gridHost_ = nullptr;
     QGridLayout *grid_ = nullptr;
     QToolButton *addButton_ = nullptr;
@@ -76,6 +82,10 @@ private:
     bool shown_ = false;
     bool leftSide_ = false;
     bool holdOpen_ = false;
+    bool prewarmed_ = false;
+    bool sliding_ = false;               // 动画进行中：只绘制快照，不重绘按钮
+    qreal slideOffset_ = 0.0;
+    QPixmap slideSnapshot_;
     qint64 awaySince_ = -1;
     qint64 edgeSince_ = -1;
     bool edgeLeft_ = false;

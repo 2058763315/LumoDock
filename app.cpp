@@ -3,6 +3,7 @@
 #include <QClipboard>
 #include <QColor>
 #include <QApplication>
+#include <QCursor>
 #include <QFont>
 #include <QGuiApplication>
 #include <QScreen>
@@ -78,6 +79,8 @@ bool AppController::start()
 
     // 启动后空闲时预热面板（图片篮子 / 文字笔记），首次打开不再卡顿
     QTimer::singleShot(400, this, [this]{ ensurePanels(); });
+    // 预热启动菜单窗口与图标，避免首次滑出时等待原生窗口创建
+    QTimer::singleShot(700, this, [this]{ if (launchDock_) launchDock_->prewarm(); });
 
     // 自动检查更新：静默请求 GitHub 最新发行版，有新版则下载安装包并拉起安装
     if (store_->state.autoCheckUpdate) {
@@ -154,12 +157,20 @@ bool AppController::start()
             store_->logError(QStringLiteral("%1 取色器热键注册失败（错误码 %2），可能已被其它程序占用")
                              .arg(picker).arg(events_->lastError()));
         else activePickerHotkey_ = picker;
+
+        const QString gif = store_->state.gifHotkey.trimmed();
+        if (gif.isEmpty()) activeGifHotkey_.clear();
+        else if (!events_->registerGifHotkey(gif))
+            store_->logError(QStringLiteral("%1 GIF 录制热键注册失败（错误码 %2），可能已被其它程序占用")
+                             .arg(gif).arg(events_->lastError()));
+        else activeGifHotkey_ = gif;
     });
 
     // 启动后低优先级预热贴画，首次打开贴图选择界面时直接命中缓存。
     QTimer::singleShot(0, this, []{ warmUpStickerAssets(); });
 
     running_ = true;
+    if (store_->state.replayEnabled) setReplayEnabled(true);   // 恢复上次开启的回溯录制
     return true;
 }
 
@@ -174,12 +185,20 @@ void AppController::stop()
     events_->unregisterCaptureHotkey();
     events_->unregisterRecordHotkey();
     events_->unregisterPickerHotkey();
+    events_->unregisterGifHotkey();
+    stopReplayBuffer();
+    if (gifRecorder_) {
+        gifRecorder_->requestStop();
+        gifRecorder_->wait(5000);
+        cleanupGifRecording();
+    }
     if (recorder_) {
         recorder_->requestStop();
         recorder_->wait(5000);
     }
     cleanupRecording();
     if (recordOverlay_) { recordOverlay_->close(); recordOverlay_ = nullptr; }
+    if (recordCountdown_) { recordCountdown_->close(); recordCountdown_->deleteLater(); recordCountdown_ = nullptr; }
     if (colorPicker_) { colorPicker_->close(); colorPicker_->deleteLater(); colorPicker_ = nullptr; }
     if (colorResult_) { colorResult_->close(); colorResult_->deleteLater(); colorResult_ = nullptr; }
     if (screenshot_) { screenshot_->close(); screenshot_ = nullptr; }
@@ -221,7 +240,15 @@ void AppController::connectAll()
         connect(sideDock_, &SideDock::settingsRequested, this, &AppController::onSettings);
         connect(sideDock_, &SideDock::captureRequested, this, &AppController::onCaptureShortcut);
         connect(sideDock_, &SideDock::recordRequested, this, &AppController::onRecordShortcut);
+        connect(sideDock_, &SideDock::gifRequested, this, &AppController::onGifShortcut);
         connect(sideDock_, &SideDock::colorPickerRequested, this, &AppController::onColorPicker);
+        connect(sideDock_, &SideDock::replayRequested, this, [this](int seconds){
+            saveReplayClip(seconds);
+        });
+        connect(sideDock_, &SideDock::replayDisabledRequested, this, [this]{
+            AppDialog::information(nullptr, tr("回溯录制"),
+                tr("请先在「设置 → 录屏」中开启「回溯录制」"));
+        });
     }
 
     // 卡片动作
@@ -247,6 +274,8 @@ void AppController::connectAll()
             this, &AppController::onCaptureShortcut);
     connect(events_, &SystemEvents::recordRequested,
             this, &AppController::onRecordShortcut);
+    connect(events_, &SystemEvents::gifRequested,
+            this, &AppController::onGifShortcut);
     connect(events_, &SystemEvents::pickerRequested, this, &AppController::onColorPicker);
 
     // 托盘
@@ -257,6 +286,9 @@ void AppController::connectAll()
     connect(tray_, &TrayController::textsRequested, this, &AppController::onTexts);
     connect(tray_, &TrayController::recordingsRequested, this, &AppController::onRecordings);
     connect(tray_, &TrayController::colorHistoryRequested, this, &AppController::onColorHistory);
+    connect(tray_, &TrayController::replayRequested, this, [this](int seconds){
+        saveReplayClip(seconds);
+    });
     connect(tray_, &TrayController::edgePopupChanged, this, [this](bool enabled){
         if (shelf_) shelf_->setEdgePopupEnabled(enabled);
         store_->state.edgePopup = enabled;
@@ -280,6 +312,7 @@ void AppController::connectAll()
     connect(tray_, &TrayController::settingsRequested, this, &AppController::onSettings);
     connect(tray_, &TrayController::captureRequested, this, &AppController::onCaptureShortcut);
     connect(tray_, &TrayController::recordRequested, this, &AppController::onRecordShortcut);
+    connect(tray_, &TrayController::gifRequested, this, &AppController::onGifShortcut);
     connect(tray_, &TrayController::colorPickerRequested, this, &AppController::onColorPicker);
     connect(tray_, &TrayController::collageRequested, this, &AppController::onCollage);
     connect(tray_, &TrayController::openFolderRequested, this, [this]{
@@ -674,6 +707,16 @@ void AppController::onSettings()
             store_->save();
             if (launchDock_) launchDock_->refreshShortcuts();
         });
+        // 延时录制：保存后同步到可能同时打开的录屏选区工具栏
+        connect(settings_, &SettingsDialog::recordDelayChanged, this, [this](int sec){
+            store_->state.recordDelaySec = qBound(0, sec, 10);
+            store_->save();
+            if (recordOverlay_) recordOverlay_->setDelaySeconds(store_->state.recordDelaySec);
+        });
+        // 回溯录制开关（设置里唯一入口，开启后在后台持续缓冲）
+        connect(settings_, &SettingsDialog::replayEnabledChanged, this, [this](bool on){
+            setReplayEnabled(on);
+        });
         // 文字渲染：立即把 hinting / 抗锯齿策略应用到所有已建窗口
         connect(settings_, &SettingsDialog::textRenderingChanged,
                 this, &AppController::applyTextRendering);
@@ -773,6 +816,25 @@ void AppController::onSettings()
             store_->save();
             if (activePickerHotkey_.isEmpty()) events_->unregisterPickerHotkey();
             else events_->registerPickerHotkey(activePickerHotkey_);
+            if (settings_) settings_->syncFromState();
+        });
+        // GIF 录制热键：与其它热键同一套注册 / 回滚逻辑
+        connect(settings_, &SettingsDialog::gifHotkeyChanged, this, [this](const QString &seq){
+            if (seq.trimmed().isEmpty()) {
+                events_->unregisterGifHotkey();
+                activeGifHotkey_.clear();
+                return;
+            }
+            if (events_->registerGifHotkey(seq)) {
+                activeGifHotkey_ = seq;
+                return;
+            }
+            QMessageBox::warning(nullptr, tr("快捷键"),
+                tr("快捷键 %1 注册失败，可能已被其它程序占用。").arg(seq));
+            store_->state.gifHotkey = activeGifHotkey_;
+            store_->save();
+            if (activeGifHotkey_.isEmpty()) events_->unregisterGifHotkey();
+            else events_->registerGifHotkey(activeGifHotkey_);
             if (settings_) settings_->syncFromState();
         });
     }
@@ -1031,9 +1093,14 @@ void AppController::onCaptureShortcut()
 // =====================================================================
 void AppController::onRecordShortcut()
 {
-    // 录制中再按一次 = 停止；选区界面开着 = 置顶
+    // 录制中再按一次 = 停止；延时倒数中再按一次 = 取消倒数；选区界面开着 = 置顶
     if (recorder_) {
         recorder_->requestStop();
+        return;
+    }
+    if (gifRecorder_) return;   // GIF 录制进行中不叠加启动录屏
+    if (recordCountdown_) {
+        recordCountdown_->cancel();
         return;
     }
     if (recordOverlay_) {
@@ -1050,6 +1117,10 @@ void AppController::onRecordShortcut()
         recordOverlay_ = new RecordOverlay(store_);
         connect(recordOverlay_, &RecordOverlay::confirmed,
                 this, &AppController::startRecording);
+        // 工具栏里调整延时录制后，同步到可能同时打开的设置页
+        connect(recordOverlay_, &RecordOverlay::recordDelayChanged, this, [this](int){
+            if (settings_) settings_->syncFromState();
+        });
         connect(recordOverlay_, &QObject::destroyed, this, [this]{ recordOverlay_ = nullptr; });
         recordOverlay_->show();
         recordOverlay_->raise();
@@ -1058,6 +1129,39 @@ void AppController::onRecordShortcut()
 }
 
 void AppController::startRecording(const QRect &globalLogical, const QString &screenName)
+{
+    if (recorder_ || recordCountdown_ || globalLogical.isEmpty()) return;
+    const int delaySec = qBound(0, store_->state.recordDelaySec, 10);
+    if (delaySec > 0) {
+        // 延时录制：先在屏幕中央显示大数字倒数，结束后再真正开始录制
+        QScreen *screen = QGuiApplication::screenAt(globalLogical.center());
+        if (!screen) screen = QGuiApplication::primaryScreen();
+        const QRect geom = screen ? screen->geometry()
+                                  : QRect(globalLogical.center(), QSize(1, 1));
+        auto *countdown = new RecordCountdown(delaySec, geom);
+        recordCountdown_ = countdown;
+        connect(countdown, &RecordCountdown::finished, this,
+                [this, globalLogical, screenName]{
+            if (recordCountdown_) {
+                recordCountdown_->deleteLater();
+                recordCountdown_ = nullptr;
+            }
+            beginRecording(globalLogical, screenName);
+        });
+        connect(countdown, &RecordCountdown::cancelled, this, [this]{
+            if (recordCountdown_) {
+                recordCountdown_->deleteLater();
+                recordCountdown_ = nullptr;
+            }
+        });
+        countdown->show();
+        countdown->raise();
+        return;
+    }
+    beginRecording(globalLogical, screenName);
+}
+
+void AppController::beginRecording(const QRect &globalLogical, const QString &screenName)
 {
     if (recorder_ || globalLogical.isEmpty()) return;
 
@@ -1165,4 +1269,260 @@ void AppController::cleanupRecording()
         recorder_ = nullptr;
     }
     if (tray_) tray_->setRecording(false);
+}
+
+// =====================================================================
+//  GIF 录制：选区 → 倒计时 → 录制 → 结束后直接收进图片篮子
+// =====================================================================
+void AppController::onGifShortcut()
+{
+    // 录制中再按一次 = 停止并保存；倒数中再按一次 = 取消倒数；选区界面开着 = 置顶
+    if (gifRecorder_) {
+        gifRecorder_->requestStop();
+        return;
+    }
+    if (recorder_) return;   // 普通录屏进行中不叠加启动 GIF 录制
+    if (recordCountdown_) {
+        recordCountdown_->cancel();
+        return;
+    }
+    if (recordOverlay_) {
+        recordOverlay_->raise();
+        recordOverlay_->activateWindow();
+        return;
+    }
+    if (shelf_) shelf_->slideOut();
+    if (sideDock_) sideDock_->forceHidden();
+    if (launchDock_) launchDock_->forceHidden();
+    // 等挂绳收起动画结束再抓桌面，避免把自身界面画进选区预览
+    QTimer::singleShot(220, this, [this]{
+        if (!running_ || gifRecorder_ || recordOverlay_) return;
+        recordOverlay_ = new RecordOverlay(store_, RecordOverlay::Gif);
+        connect(recordOverlay_, &RecordOverlay::confirmed,
+                this, &AppController::startGifRecording);
+        connect(recordOverlay_, &RecordOverlay::recordDelayChanged, this, [this](int){
+            if (settings_) settings_->syncFromState();
+        });
+        connect(recordOverlay_, &QObject::destroyed, this, [this]{ recordOverlay_ = nullptr; });
+        recordOverlay_->show();
+        recordOverlay_->raise();
+        recordOverlay_->activateWindow();
+    });
+}
+
+void AppController::startGifRecording(const QRect &globalLogical, const QString &screenName)
+{
+    if (gifRecorder_ || recordCountdown_ || globalLogical.isEmpty()) return;
+    const int delaySec = qBound(0, store_->state.recordDelaySec, 10);
+    if (delaySec > 0) {
+        QScreen *screen = QGuiApplication::screenAt(globalLogical.center());
+        if (!screen) screen = QGuiApplication::primaryScreen();
+        const QRect geom = screen ? screen->geometry()
+                                  : QRect(globalLogical.center(), QSize(1, 1));
+        auto *countdown = new RecordCountdown(delaySec, geom);
+        recordCountdown_ = countdown;
+        connect(countdown, &RecordCountdown::finished, this,
+                [this, globalLogical, screenName]{
+            if (recordCountdown_) {
+                recordCountdown_->deleteLater();
+                recordCountdown_ = nullptr;
+            }
+            beginGifRecording(globalLogical, screenName);
+        });
+        connect(countdown, &RecordCountdown::cancelled, this, [this]{
+            if (recordCountdown_) {
+                recordCountdown_->deleteLater();
+                recordCountdown_ = nullptr;
+            }
+        });
+        countdown->show();
+        countdown->raise();
+        return;
+    }
+    beginGifRecording(globalLogical, screenName);
+}
+
+void AppController::beginGifRecording(const QRect &globalLogical, const QString &screenName)
+{
+    if (gifRecorder_ || recorder_ || globalLogical.isEmpty()) return;
+
+    QDir().mkpath(store_->inbox);
+    const QString stamp = QDateTime::currentDateTime()
+                              .toString(QStringLiteral("yyyyMMdd_HHmmss"));
+    QString path = QDir(store_->inbox).filePath(QStringLiteral("GIF_%1.gif").arg(stamp));
+    const QString base = path.left(path.size() - 4);
+    for (int i = 2; QFileInfo::exists(path); ++i)
+        path = QStringLiteral("%1 (%2).gif").arg(base).arg(i);
+
+    GifOptions options;
+    options.outputPath = path;
+    options.screenName = screenName;
+    options.physicalRect = Win32::toPhysical(globalLogical, screenName);
+    options.fps = 12;
+    options.drawCursor = store_->state.recordCursor;
+    options.maxSide = 1280;
+    if (options.physicalRect.isEmpty()) {
+        QMessageBox::warning(nullptr, tr("GIF 录制"), tr("无法确定录制区域，请重试。"));
+        return;
+    }
+
+    gifCancelled_ = false;
+    gifRecorder_ = new GifRecorder(options, this);
+
+    // 控制条与边框立刻出现，采集与编码线程就绪后才开始计时
+    recordFrame_ = new RecordFrame(globalLogical);
+    recordFrame_->show();
+    recordBar_ = new RecordBar;
+    recordBar_->placeFor(globalLogical);
+    connect(recordBar_, &RecordBar::stopRequested, this, [this]{
+        if (gifRecorder_) gifRecorder_->requestStop();
+    });
+    connect(recordBar_, &RecordBar::cancelRequested, this, [this]{
+        gifCancelled_ = true;
+        if (gifRecorder_) gifRecorder_->requestStop();
+    });
+    connect(recordBar_, &RecordBar::pausedChanged, this, [this](bool paused){
+        if (gifRecorder_) gifRecorder_->setPaused(paused);
+    });
+    recordBar_->show();
+    if (tray_) tray_->setGifRecording(true);
+    if (sideDock_) sideDock_->setGifRecording(true);
+
+    connect(gifRecorder_, &GifRecorder::started, this, [this]{
+        if (recordBar_) recordBar_->startClock();
+    });
+    connect(gifRecorder_, &GifRecorder::warning, this, [this](const QString &message){
+        store_->logError(QStringLiteral("GIF 录制：") + message);
+    });
+    connect(gifRecorder_, &GifRecorder::finished, this,
+            [this](const QString &path, qint64, const QString &error){
+        const bool cancelled = gifCancelled_;
+        gifCancelled_ = false;
+        cleanupGifRecording();
+        if (cancelled) {
+            if (!path.isEmpty()) QFile::remove(path);
+            return;
+        }
+        if (!error.isEmpty()) {
+            QMessageBox::warning(nullptr, tr("GIF 录制"), tr("录制失败：%1").arg(error));
+            return;
+        }
+        // 不需要单独的收集界面：录好的 GIF 直接放进图片篮子（待挂列表）
+        const ImageContent content = ImageContent::read(path, false);
+        if (content.valid() && gallery_) {
+            gallery_->collect(path, content);
+            if (basket_ && basket_->isVisible()) basket_->refresh();
+        }
+        enforceLimits();
+    });
+
+    gifRecorder_->start();
+}
+
+void AppController::cleanupGifRecording()
+{
+    if (recordBar_) {
+        recordBar_->hide();
+        recordBar_->deleteLater();
+        recordBar_ = nullptr;
+    }
+    if (recordFrame_) {
+        recordFrame_->hide();
+        recordFrame_->deleteLater();
+        recordFrame_ = nullptr;
+    }
+    if (gifRecorder_) {
+        gifRecorder_->wait(3000);
+        gifRecorder_->deleteLater();
+        gifRecorder_ = nullptr;
+    }
+    if (tray_) tray_->setGifRecording(false);
+    if (sideDock_) sideDock_->setGifRecording(false);
+}
+
+// =====================================================================
+//  回溯录制：后台保留最近 N 秒，按热键 / 工具栏保存为 MP4
+// =====================================================================
+void AppController::setReplayEnabled(bool on)
+{
+    const bool changed = store_->state.replayEnabled != on;
+    store_->state.replayEnabled = on;
+    if (changed) store_->save();
+    if (on) startReplayBuffer();
+    else stopReplayBuffer();
+    if (tray_) tray_->refresh();
+    if (sideDock_) sideDock_->refreshMenuButtons();
+    if (settings_) settings_->syncFromState();
+}
+
+void AppController::startReplayBuffer()
+{
+    if (replay_) return;
+    QScreen *screen = QGuiApplication::screenAt(QCursor::pos());
+    if (!screen) screen = QGuiApplication::primaryScreen();
+    if (!screen) return;
+    ReplayOptions options;
+    options.screenName = screen->name();
+    options.physicalRect = Win32::toPhysical(screen->geometry(), screen->name());
+    options.seconds = 60;   // 内存中保留最长 1 分钟，保存时再按所选时长截取
+    options.fps = 12;
+    options.quality = store_->state.recordQuality;
+    options.drawCursor = store_->state.recordCursor;
+    options.systemAudio = store_->state.recordSystemAudio;
+    options.microphoneDeviceId = store_->state.recordMicEnabled
+        ? (store_->state.recordMicDeviceId.isEmpty()
+               ? QStringLiteral("default") : store_->state.recordMicDeviceId)
+        : QString();
+    if (options.physicalRect.isEmpty()) {
+        store_->logError(QStringLiteral("回溯录制：无法确定录制区域"));
+        return;
+    }
+
+    auto *buffer = new ReplayBuffer(options, this);
+    replay_ = buffer;
+    connect(buffer, &ReplayBuffer::warning, this, [this](const QString &message){
+        store_->logError(QStringLiteral("回溯录制：") + message);
+    });
+    connect(buffer, &ReplayBuffer::saved, this,
+            [this](const QString &, qint64, const QString &error){
+        if (!error.isEmpty()) {
+            store_->logError(QStringLiteral("回溯录制：") + error);
+            return;
+        }
+        if (recordingsWin_ && recordingsWin_->isVisible()) recordingsWin_->refresh();
+        if (shelf_) shelf_->refreshBadges();
+        enforceLimits();
+    });
+    buffer->start();
+}
+
+void AppController::stopReplayBuffer()
+{
+    if (!replay_) return;
+    replay_->requestStop();
+    replay_->wait(3000);
+    replay_->deleteLater();
+    replay_ = nullptr;
+}
+
+void AppController::saveReplayClip(int seconds)
+{
+    if (!replay_) {
+        AppDialog::information(nullptr, tr("回溯录制"),
+            tr("请先在「设置 → 录屏」中开启「回溯录制」"));
+        return;
+    }
+    QString folder = store_->state.recordFolder;
+    if (folder.isEmpty()) folder = QDir(store_->root).filePath(QStringLiteral("Recordings"));
+    if (!QDir().mkpath(folder)) {
+        store_->logError(QStringLiteral("回溯录制：无法创建录像目录：") + folder);
+        return;
+    }
+    const QString stamp = QDateTime::currentDateTime()
+                              .toString(QStringLiteral("yyyyMMdd_HHmmss"));
+    QString path = QDir(folder).filePath(tr("回溯_%1.mp4").arg(stamp));
+    const QString base = path.left(path.size() - 4);
+    for (int i = 2; QFileInfo::exists(path); ++i)
+        path = QStringLiteral("%1 (%2).mp4").arg(base).arg(i);
+    replay_->requestSave(path, qBound(1, seconds, 60));
 }

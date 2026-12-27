@@ -1095,6 +1095,7 @@ SystemEvents::~SystemEvents()
     unregisterCaptureHotkey();
     unregisterRecordHotkey();
     unregisterPickerHotkey();
+    unregisterGifHotkey();
     qApp->removeNativeEventFilter(this);
 }
 
@@ -1109,6 +1110,7 @@ bool SystemEvents::nativeEventFilter(const QByteArray &eventType, void *message,
         if (id == captureId_) { emit captureRequested(); return true; }
         if (id == recordId_) { emit recordRequested(); return true; }
         if (id == pickerId_) { emit pickerRequested(); return true; }
+        if (id == gifId_) { emit gifRequested(); return true; }
     }
     return false;
 }
@@ -1155,6 +1157,17 @@ bool SystemEvents::registerPickerHotkey(const QString &sequence)
 void SystemEvents::unregisterPickerHotkey()
 {
     if (pickerOk_) { UnregisterHotKey(nullptr, pickerId_); pickerOk_ = false; }
+}
+
+bool SystemEvents::registerGifHotkey(const QString &sequence)
+{
+    unregisterGifHotkey();
+    return registerHotkey(gifId_, sequence, gifOk_);
+}
+
+void SystemEvents::unregisterGifHotkey()
+{
+    if (gifOk_) { UnregisterHotKey(nullptr, gifId_); gifOk_ = false; }
 }
 
 bool SystemEvents::registerHotkey(int id, const QString &sequence, bool &ok)

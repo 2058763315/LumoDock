@@ -22,6 +22,7 @@
 #include <QGridLayout>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QHash>
 #include <QIcon>
 #include <QKeyEvent>
 #include <QKeySequenceEdit>
@@ -53,6 +54,7 @@
 #include <QVBoxLayout>
 #include <QVariantAnimation>
 #include <QWheelEvent>
+#include <functional>
 
 #include "state.h"
 #include "audiocapture.h"
@@ -436,6 +438,7 @@ QPixmap themePreview(const LineTheme &t, const QSize &size)
 {
     const qreal dpr = 2.0;
     QPixmap pm(size * dpr);
+    pm.fill(Qt::transparent);   // 先清成透明，避免未初始化内存残留在圆角外露出来
     pm.setDevicePixelRatio(dpr);
 
     QPainter p(&pm);
@@ -479,12 +482,14 @@ QPixmap themePreview(const LineTheme &t, const QSize &size)
     p.setPen(QPen(t.ropeHighlight, qMax<qreal>(0.8, rw / 2.6), Qt::SolidLine, Qt::RoundCap));
     p.drawPath(rope.translated(0, -0.6));
 
-    // 左端小钉
+    // 两端小钉：与真实挂绳一致，左右对称
     p.setPen(Qt::NoPen);
     p.setBrush(t.ropeColor.darker(125));
     p.drawEllipse(QPointF(x1, ropeY), 2.2, 2.2);
+    p.drawEllipse(QPointF(x2, ropeY), 2.2, 2.2);
     p.setBrush(QColor(255, 255, 255, 110));
     p.drawEllipse(QPointF(x1 - 0.6, ropeY - 0.7), 0.9, 0.9);
+    p.drawEllipse(QPointF(x2 + 0.6, ropeY - 0.7), 0.9, 0.9);
 
     // 三张悬挂的卡片：照片用不同的柔和色调区分
     struct Spec { qreal cx; qreal baseY; qreal tilt; QColor top; QColor bottom; };
@@ -657,74 +662,20 @@ QButtonGroup *makeSegmented(QHBoxLayout *row, QWidget *parent,
     return group;
 }
 
-// 主题卡片：自绘预览 + 名称。选中用浅底 + 亮蓝描边，名称加粗加深，始终清晰
-class ThemeCard : public QAbstractButton
-{
-public:
-    ThemeCard(const QString &id, const QString &name,
-              const QPixmap &preview, QWidget *parent)
-        : QAbstractButton(parent), id_(id), name_(name), preview_(preview)
-    {
-        setCheckable(true);
-        setCursor(Qt::PointingHandCursor);
-        setAttribute(Qt::WA_Hover, true);
-        setMinimumWidth(140);
-        setFixedHeight(116);
-        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);   // 三列等宽收缩，避免撑宽外观页
-        setAccessibleName(name);
-    }
-
-    QString themeId() const { return id_; }
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setRenderHint(QPainter::SmoothPixmapTransform);
-
-        const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-
-        QColor border = UiMode::color("#E3E8F0", "#3A414F");
-        if (isChecked()) border = Accent::base().lighter(135);
-        else if (underMouse()) border = UiMode::color("#C8D6EC", "#4B5568");
-
-        p.setPen(QPen(border, isChecked() ? 2.0 : 1.0));
-        p.setBrush(isChecked() ? Accent::soft() : UiMode::color("#FFFFFF", "#2C323F"));
-        p.drawRoundedRect(r, 12, 12);
-
-        const QSize iconSize(130, 68);
-        const int ix = (width() - iconSize.width()) / 2;
-        const int iy = 8;
-        p.drawPixmap(QRect(ix, iy, iconSize.width(), iconSize.height()), preview_);
-
-        QFont f = font();
-        f.setPixelSize(14);
-        f.setBold(isChecked());
-        p.setFont(f);
-        p.setPen(isChecked() ? Accent::softText() : UiMode::color("#3A4557", "#C9D2E2"));
-        p.drawText(QRect(6, iy + iconSize.height() + 4, width() - 12, 20),
-                   Qt::AlignHCenter | Qt::AlignVCenter, name_);
-    }
-
-private:
-    QString id_;
-    QString name_;
-    QPixmap preview_;
-};
-
 // 开机自启：读写与安装包完全相同的 HKCU Run 项，
 // 这样安装向导里勾选的自启能在这里反映并可关闭，绿色版也能直接开启。
 const QLatin1String kRunKey(
     "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-const QLatin1String kRunValue("PicRope");
+const QLatin1String kRunValue("LumoDock");
+const QLatin1String kLegacyRunValue("PicRope");   // 旧名称写入的自启项，读取时兼容并迁移
 // 各设置页面内容区的统一顶部留白
 constexpr int kContentTop = 15;
 
 bool autoStartEnabled()
 {
     QSettings reg(kRunKey, QSettings::NativeFormat);
-    return !reg.value(kRunValue).toString().trimmed().isEmpty();
+    return !reg.value(kRunValue).toString().trimmed().isEmpty()
+        || !reg.value(kLegacyRunValue).toString().trimmed().isEmpty();
 }
 
 void setAutoStartEnabled(bool on)
@@ -735,11 +686,285 @@ void setAutoStartEnabled(bool on)
         const QString exe = QDir::toNativeSeparators(
             QCoreApplication::applicationFilePath());
         reg.setValue(kRunValue, QStringLiteral("\"%1\"").arg(exe));
+        reg.remove(kLegacyRunValue);
     } else {
         reg.remove(kRunValue);
+        reg.remove(kLegacyRunValue);
     }
     reg.sync();
 }
+
+// 使用模式下拉触发按钮：与拼图方式选择器相同的样式（当前模式 + 主题色上下箭头）
+class ModePickerButton : public QPushButton
+{
+public:
+    explicit ModePickerButton(QWidget *parent = nullptr) : QPushButton(parent)
+    {
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::NoFocus);
+        setFixedHeight(34);
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    }
+
+    void setModeText(const QString &text)
+    {
+        setText(text);
+        setFixedWidth(qMax(150, fontMetrics().horizontalAdvance(text) + 62));
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        p.setPen(QPen(QColor(UiMode::pick("#D8E1ED", "#3E4B62")), 1));
+        p.setBrush(QColor(isDown() ? UiMode::pick("#F3F7FC", "#323E53")
+                                   : UiMode::pick("#FFFFFF", "#283244")));
+        p.drawRoundedRect(r, 10, 10);
+
+        QFont f = font();
+        f.setPixelSize(13);
+        p.setFont(f);
+        p.setPen(QColor(UiMode::pick("#2A364A", "#DDE7F5")));
+        const QRectF textRect = r.adjusted(12, 0, -34, 0);
+        p.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter,
+                   p.fontMetrics().elidedText(text(), Qt::ElideRight, int(textRect.width())));
+
+        const QRectF box(r.right() - 26, r.center().y() - 10, 20, 20);
+        p.setPen(Qt::NoPen);
+        p.setBrush(Accent::base());
+        p.drawRoundedRect(box, 6, 6);
+        p.setPen(QPen(Qt::white, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        const QPointF c = box.center();
+        p.drawLine(QPointF(c.x() - 4, c.y() - 2), QPointF(c.x(), c.y() - 6));
+        p.drawLine(QPointF(c.x(), c.y() - 6), QPointF(c.x() + 4, c.y() - 2));
+        p.drawLine(QPointF(c.x() - 4, c.y() + 2), QPointF(c.x(), c.y() + 6));
+        p.drawLine(QPointF(c.x(), c.y() + 6), QPointF(c.x() + 4, c.y() + 2));
+    }
+};
+
+// 使用模式选择弹层：分组列表，当前项高亮（与拼图方式选择弹层一致）
+class ModePickerPopup : public QWidget
+{
+public:
+    ModePickerPopup(QWidget *parent, int current,
+                    const QVector<QPair<QString, QVector<QPair<QString, int>>>> &sections,
+                    std::function<void(int)> onPick)
+        : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint),
+          onPick_(std::move(onPick))
+    {
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_DeleteOnClose);
+        auto *outer = new QVBoxLayout(this);
+        outer->setContentsMargins(8, 8, 8, 8);
+        auto *card = new QFrame(this);
+        card->setObjectName(QStringLiteral("modePickerCard"));
+        card->setStyleSheet(QStringLiteral(
+            "QFrame#modePickerCard{background:%1;border:1px solid %2;border-radius:14px;}"
+            "QPushButton{text-align:left;border:none;border-radius:8px;padding:8px 12px;"
+            "font-size:13px;background:transparent;color:%3;}"
+            "QPushButton:hover{background:%4;}")
+            .arg(UiMode::pick("#FFFFFF", "#222B3A"),
+                 UiMode::pick("#DCE4F0", "#3A475D"),
+                 UiMode::pick("#2A364A", "#DDE7F5"),
+                 Accent::softHex()));
+        outer->addWidget(card);
+        auto *col = new QVBoxLayout(card);
+        col->setContentsMargins(6, 6, 6, 6);
+        col->setSpacing(2);
+        int width = 220;
+        QFont itemFont = font();
+        itemFont.setPixelSize(13);
+        const QFontMetrics fm(itemFont);
+        for (const auto &section : sections) {
+            auto *caption = new QLabel(section.first, card);
+            QFont cf = font();
+            cf.setPixelSize(11);
+            cf.setWeight(QFont::DemiBold);
+            caption->setFont(cf);
+            caption->setStyleSheet(QStringLiteral("color:%1;padding:6px 10px 2px 10px;")
+                .arg(UiMode::pick("#7D8797", "#8B95A8")));
+            col->addWidget(caption);
+            for (const auto &item : section.second) {
+                width = qMax(width, fm.horizontalAdvance(item.first) + 72);
+                auto *btn = new QPushButton(item.first, card);
+                btn->setCursor(Qt::PointingHandCursor);
+                btn->setFocusPolicy(Qt::NoFocus);
+                btn->setFixedHeight(34);
+                if (item.second == current) {
+                    btn->setStyleSheet(QStringLiteral(
+                        "QPushButton{text-align:left;border:none;border-radius:8px;"
+                        "padding:8px 12px;font-size:13px;font-weight:600;"
+                        "background:%1;color:#FFFFFF;}"
+                        "QPushButton:hover{background:%2;}")
+                        .arg(Accent::hex(), Accent::base().darker(110).name()));
+                }
+                const int value = item.second;
+                connect(btn, &QPushButton::clicked, this, [this, value]{
+                    if (onPick_) onPick_(value);
+                    close();
+                });
+                col->addWidget(btn);
+            }
+        }
+        setFixedWidth(width);
+        adjustSize();
+    }
+
+private:
+    std::function<void(int)> onPick_;
+};
+
+// 下拉弹层贴着按钮右下角展开，超出屏幕时自动翻转 / 收回到可用区域内
+void showPickerPopup(QWidget *anchor, QWidget *popup)
+{
+    popup->adjustSize();
+    const QPoint anchorBottom = anchor->mapToGlobal(QPoint(anchor->width(), anchor->height()));
+    int x = anchorBottom.x() - popup->width();
+    int y = anchorBottom.y() + 6;
+    QScreen *screen = QGuiApplication::screenAt(anchor->mapToGlobal(anchor->rect().center()));
+    if (!screen) screen = QGuiApplication::primaryScreen();
+    if (screen) {
+        const QRect avail = screen->availableGeometry();
+        if (y + popup->height() > avail.bottom() - 8)
+            y = anchor->mapToGlobal(QPoint(0, 0)).y() - popup->height() - 6;
+        x = qBound(avail.left() + 8, x, qMax(avail.left() + 8, avail.right() - popup->width() - 8));
+        y = qBound(avail.top() + 8, y, qMax(avail.top() + 8, avail.bottom() - popup->height() - 8));
+    }
+    popup->move(x, y);
+    popup->show();
+    popup->raise();
+}
+
+// 外观样式预览区：先铺一层不透明底色再画预览图，圆角外不会透出窗口后面的内容
+class StylePreviewPane : public QWidget
+{
+public:
+    explicit StylePreviewPane(QWidget *parent = nullptr) : QWidget(parent)
+    {
+        setFixedSize(180, 98);   // 172×90 预览图四周各留 4px，避免盖住外框
+    }
+
+    void setPreview(const QPixmap &preview)
+    {
+        preview_ = preview;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        p.setPen(QPen(UiMode::color("#E3E8F0", "#3A414F"), 1));
+        p.setBrush(UiMode::color("#FFFFFF", "#2C323F"));
+        p.drawRoundedRect(r, 10, 10);
+        if (!preview_.isNull()) {
+            const QSize logical = preview_.size() / preview_.devicePixelRatio();
+            const QRect target((width() - logical.width()) / 2,
+                               (height() - logical.height()) / 2,
+                               logical.width(), logical.height());
+            p.drawPixmap(target, preview_);
+        }
+    }
+
+private:
+    QPixmap preview_;
+};
+
+// 外观样式选择弹层：单列样式列表（不分组），鼠标悬停选项时在右侧显示该样式预览
+class StylePickerPopup : public QWidget
+{
+public:
+    StylePickerPopup(QWidget *parent, const QVector<LineTheme> &themes,
+                     const QString &currentId, std::function<void(const QString &)> onPick)
+        : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint),
+          onPick_(std::move(onPick))
+    {
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_DeleteOnClose);
+        auto *outer = new QVBoxLayout(this);
+        outer->setContentsMargins(8, 8, 8, 8);
+        auto *card = new QFrame(this);
+        card->setObjectName(QStringLiteral("stylePickerCard"));
+        card->setStyleSheet(QStringLiteral(
+            "QFrame#stylePickerCard{background:%1;border:1px solid %2;border-radius:14px;}"
+            "QPushButton{text-align:left;border:none;border-radius:8px;padding:8px 12px;"
+            "font-size:13px;background:transparent;color:%3;}"
+            "QPushButton:hover{background:%4;}")
+            .arg(UiMode::pick("#FFFFFF", "#222B3A"),
+                 UiMode::pick("#DCE4F0", "#3A475D"),
+                 UiMode::pick("#2A364A", "#DDE7F5"),
+                 Accent::softHex()));
+        outer->addWidget(card);
+        auto *row = new QHBoxLayout(card);
+        row->setContentsMargins(6, 6, 6, 6);
+        row->setSpacing(10);
+
+        auto *col = new QVBoxLayout;
+        col->setContentsMargins(0, 0, 0, 0);
+        col->setSpacing(2);
+        row->addLayout(col);
+
+        preview_ = new StylePreviewPane(card);
+        row->addWidget(preview_, 0, Qt::AlignVCenter);
+
+        QFont itemFont = font();
+        itemFont.setPixelSize(13);
+        const QFontMetrics fm(itemFont);
+        int listWidth = 140;
+        for (const LineTheme &t : themes) {
+            previews_.insert(t.id, themePreview(t, QSize(172, 90)));
+            listWidth = qMax(listWidth, fm.horizontalAdvance(t.name) + 40);
+        }
+        if (previews_.contains(currentId)) preview_->setPreview(previews_.value(currentId));
+
+        for (const LineTheme &t : themes) {
+            auto *btn = new QPushButton(t.name, card);
+            btn->setCursor(Qt::PointingHandCursor);
+            btn->setFocusPolicy(Qt::NoFocus);
+            btn->setFixedSize(listWidth, 34);
+            btn->setProperty("themeId", t.id);
+            if (t.id == currentId) {
+                btn->setStyleSheet(QStringLiteral(
+                    "QPushButton{text-align:left;border:none;border-radius:8px;"
+                    "padding:8px 12px;font-size:13px;font-weight:600;"
+                    "background:%1;color:#FFFFFF;}"
+                    "QPushButton:hover{background:%2;}")
+                    .arg(Accent::hex(), Accent::base().darker(110).name()));
+            }
+            btn->installEventFilter(this);
+            const QString id = t.id;
+            connect(btn, &QPushButton::clicked, this, [this, id]{
+                if (onPick_) onPick_(id);
+                close();
+            });
+            col->addWidget(btn);
+        }
+        adjustSize();
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Enter && preview_) {
+            const QVariant id = watched->property("themeId");
+            if (id.isValid()) {
+                const QString key = id.toString();
+                if (previews_.contains(key)) preview_->setPreview(previews_.value(key));
+            }
+        }
+        return QWidget::eventFilter(watched, event);
+    }
+
+private:
+    std::function<void(const QString &)> onPick_;
+    StylePreviewPane *preview_ = nullptr;
+    QHash<QString, QPixmap> previews_;
+};
 
 } // namespace
 
@@ -958,7 +1183,9 @@ void SettingsDialog::syncFromState()
     syncCheck(ropeSettingsCheck_, store_->state.ropeShowSettings);
     syncCheck(ropeCaptureCheck_, store_->state.ropeShowCapture);
     syncCheck(ropeRecordCheck_, store_->state.ropeShowRecord);
+    syncCheck(ropeGifCheck_, store_->state.ropeShowGif);
     syncCheck(ropeColorPickerCheck_, store_->state.ropeShowColorPicker);
+    syncCheck(ropeReplayCheck_, store_->state.ropeShowReplay);
     updateRopeMenuGroupState();
 
     syncSegmented(sizeGroup_, store_->state.cardSize);
@@ -990,10 +1217,15 @@ void SettingsDialog::syncFromState()
         const QSignalBlocker b(pickerHotkeyEdit_);
         pickerHotkeyEdit_->setKeySequence(QKeySequence(store_->state.pickerHotkey));
     }
+    if (gifHotkeyEdit_) {
+        const QSignalBlocker b(gifHotkeyEdit_);
+        gifHotkeyEdit_->setKeySequence(QKeySequence(store_->state.gifHotkey));
+    }
     applyHotkeyPlaceholder(hotkeyEdit_);
     applyHotkeyPlaceholder(captureHotkeyEdit_);
     applyHotkeyPlaceholder(recordHotkeyEdit_);
     applyHotkeyPlaceholder(pickerHotkeyEdit_);
+    applyHotkeyPlaceholder(gifHotkeyEdit_);
 
     if (cleanCheck_) {
         const QSignalBlocker b(cleanCheck_);
@@ -1004,6 +1236,11 @@ void SettingsDialog::syncFromState()
     if (textLimitEdit_) textLimitEdit_->setText(QString::number(store_->state.textLimit));
     if (recordLimitEdit_) recordLimitEdit_->setText(QString::number(store_->state.recordLimit));
     if (colorLimitEdit_) colorLimitEdit_->setText(QString::number(store_->state.colorHistoryLimit));
+    if (recordDelayEdit_) recordDelayEdit_->setText(QString::number(qBound(0, store_->state.recordDelaySec, 10)));
+    syncCheck(replayCheck_, store_->state.replayEnabled);
+    refreshUsageModeButton();
+    if (auto *styleBtn = static_cast<ModePickerButton *>(styleButton_))
+        styleBtn->setModeText(LineTheme::byId(store_->state.theme).name);
 
     syncSegmented(ocrLangGroup_, store_->state.ocrLanguage);
     syncSegmented(translateGroup_, store_->state.translateProvider);
@@ -1110,7 +1347,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         // 开机自启：状态以注册表 Run 项为准，作为功能页第一项。
         auto *startRow = new QHBoxLayout;
         startRow->setContentsMargins(0, 0, 0, 0);
-        auto *startLabel = new QLabel(tr("开机时自动启动图绳"), this);
+        auto *startLabel = new QLabel(tr("开机时自动启动灵坞"), this);
         startLabel->setObjectName(QStringLiteral("rowLabel"));
         startRow->addWidget(startLabel);
         startRow->addStretch(1);
@@ -1142,7 +1379,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
             if (store_->state.language == lang) { prevLang = lang; return; }
 
             QMessageBox box(QMessageBox::Question, tr("界面语言"),
-                            tr("界面语言将在重启后生效，是否立即重启图绳？"),
+                            tr("界面语言将在重启后生效，是否立即重启灵坞？"),
                             QMessageBox::Yes | QMessageBox::No);
             box.setDefaultButton(QMessageBox::Yes);
             if (box.exec() != QMessageBox::Yes) {
@@ -1200,6 +1437,39 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
             store_->state.searchClearKeepSelection = keep;
             store_->save();
         });
+
+        // 使用模式：快捷打开 / 关闭挂绳、快捷菜单与启动菜单（下拉选择，样式与拼图方式一致）
+        {
+            auto *row = new QHBoxLayout;
+            row->setContentsMargins(0, 0, 0, 0);
+            auto *lab = new QLabel(tr("使用模式"), this);
+            lab->setObjectName(QStringLiteral("rowLabel"));
+            lab->setToolTip(tr("快捷打开或关闭挂绳、快捷菜单与启动菜单"));
+            row->addWidget(lab);
+            row->addStretch(1);
+            auto *btn = new ModePickerButton(this);
+            usageModeButton_ = btn;
+            btn->setModeText(usageModeText(currentUsageMode()));
+            row->addWidget(btn);
+            addRow(row);
+            connect(btn, &QPushButton::clicked, this, [this, btn]{
+                using Item = QPair<QString, int>;
+                using Section = QPair<QString, QVector<Item>>;
+                const QVector<Section> sections = {
+                    Section{ tr("全部"), QVector<Item>{ Item{ tr("全部打开"), 7 },
+                                                         Item{ tr("全部关闭"), 0 } } },
+                    Section{ tr("仅一个"), QVector<Item>{ Item{ tr("只打开挂绳"), 1 },
+                                                           Item{ tr("只打开快捷菜单"), 2 },
+                                                           Item{ tr("只打开启动菜单"), 4 } } },
+                    Section{ tr("组合"), QVector<Item>{ Item{ tr("打开挂绳和快捷菜单"), 3 },
+                                                         Item{ tr("打开挂绳和启动菜单"), 5 },
+                                                         Item{ tr("打开快捷菜单和启动菜单"), 6 } } }
+                };
+                auto *popup = new ModePickerPopup(this, currentUsageMode(), sections,
+                    [this](int mode){ applyUsageMode(mode); });
+                showPickerPopup(btn, popup);
+            });
+        }
     }
 
     // ================= 挂绳 =================
@@ -1214,7 +1484,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
             lab->setObjectName(QStringLiteral("rowLabel"));
             row->addWidget(lab);
             row->addSpacing(10);
-            auto *hint = new QLabel(tr("仅影响挂图"), this);
+            auto *hint = new QLabel(tr("启用和关闭挂绳功能"), this);
             hint->setStyleSheet(QStringLiteral("QLabel{font-size:12px;color:%1;}")
                 .arg(UiMode::pick(QStringLiteral("#6B7788"), QStringLiteral("#9AA5B8"))));
             row->addWidget(hint);
@@ -1273,6 +1543,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
                 }
                 updateShelfDependentRows();
                 emit shelfEnabledChanged(on);
+                refreshUsageModeButton();
             });
             connect(hangCheck_, &QCheckBox::toggled, this, [this](bool on){
                 emit autoHangChanged(on);
@@ -1301,6 +1572,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
             store_->state.edgePopup = on;
             store_->save();
             emit edgePopupChanged(on);
+            refreshUsageModeButton();
         });
         addRow(edgeRow);
 
@@ -1388,6 +1660,8 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
             ropeCollageCheck_ = addSubRow(tr("拼图"), store_->state.ropeShowCollage);
             ropeCaptureCheck_ = addSubRow(tr("区域截图"), store_->state.ropeShowCapture);
             ropeRecordCheck_ = addSubRow(tr("录屏"), store_->state.ropeShowRecord);
+            ropeGifCheck_ = addSubRow(tr("GIF 录制"), store_->state.ropeShowGif);
+            ropeReplayCheck_ = addSubRow(tr("回溯录制"), store_->state.ropeShowReplay);
             ropeColorPickerCheck_ = addSubRow(tr("取色器"), store_->state.ropeShowColorPicker);
             ropeSettingsCheck_ = addSubRow(tr("设置"), store_->state.ropeShowSettings);
 
@@ -1395,7 +1669,8 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
                 return QVector<QCheckBox *>{ ropeBasketCheck_, ropeTextsCheck_,
                                              ropeRecordingsCheck_, ropeColorHistoryCheck_,
                                              ropeCollageCheck_, ropeCaptureCheck_, ropeRecordCheck_,
-                                             ropeColorPickerCheck_, ropeSettingsCheck_ };
+                                             ropeGifCheck_, ropeReplayCheck_, ropeColorPickerCheck_,
+                                             ropeSettingsCheck_ };
             };
             auto bindSub = [this, menuBoxes](QCheckBox *box, bool SavedState::*field) {
                 connect(box, &QCheckBox::clicked, this, [this, field, menuBoxes](bool v){
@@ -1420,6 +1695,8 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
             bindSub(ropeCollageCheck_, &SavedState::ropeShowCollage);
             bindSub(ropeCaptureCheck_, &SavedState::ropeShowCapture);
             bindSub(ropeRecordCheck_, &SavedState::ropeShowRecord);
+            bindSub(ropeGifCheck_, &SavedState::ropeShowGif);
+            bindSub(ropeReplayCheck_, &SavedState::ropeShowReplay);
             bindSub(ropeColorPickerCheck_, &SavedState::ropeShowColorPicker);
             bindSub(ropeSettingsCheck_, &SavedState::ropeShowSettings);
 
@@ -1432,11 +1709,13 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
                                                &SavedState::ropeShowCollage,
                                                &SavedState::ropeShowCapture,
                                                &SavedState::ropeShowRecord,
+                                               &SavedState::ropeShowGif,
+                                               &SavedState::ropeShowReplay,
                                                &SavedState::ropeShowColorPicker,
                                                &SavedState::ropeShowSettings };
-                bool values[9] = { false, false, false, false, false, false, false, false, false };
+                bool values[11] = { false, false, false, false, false, false, false, false, false, false, false };
                 if (id == 0) {
-                    for (int i = 0; i < 9; ++i) values[i] = true;
+                    for (int i = 0; i < 11; ++i) values[i] = true;
                     ropeMenuCustomSelected_ = false;
                 } else if (id == 1) {
                     // 自定义保留当前细项组合，只切换一级状态并允许继续调整。
@@ -1446,7 +1725,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
                 } else {
                     ropeMenuCustomSelected_ = false;
                 }
-                for (int i = 0; i < 9; ++i) {
+                for (int i = 0; i < 11; ++i) {
                     if (!boxes[i]) continue;
                     const QSignalBlocker block(boxes[i]);
                     boxes[i]->setChecked(values[i]);
@@ -1495,6 +1774,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
                 store_->state.sideDockSide = newSide;
                 store_->save();
                 emit sideDockSideChanged(newSide);
+                refreshUsageModeButton();
             });
         }
 
@@ -1574,6 +1854,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
             store_->state.launchDockSide = newSide;
             store_->save();
             emit launchDockSideChanged(newSide);
+            refreshUsageModeButton();
         });
 
         // 启动菜单显示延迟
@@ -1809,8 +2090,8 @@ void SettingsDialog::updateRopeMenuGroupState()
     if (!ropeMenuGroup_) return;
     const QVector<QCheckBox *> boxes = {
         ropeBasketCheck_, ropeTextsCheck_, ropeRecordingsCheck_, ropeColorHistoryCheck_,
-        ropeCollageCheck_, ropeCaptureCheck_, ropeRecordCheck_, ropeColorPickerCheck_,
-        ropeSettingsCheck_
+        ropeCollageCheck_, ropeCaptureCheck_, ropeRecordCheck_, ropeGifCheck_,
+        ropeReplayCheck_, ropeColorPickerCheck_, ropeSettingsCheck_
     };
     bool allOn = true;
     bool allOff = true;
@@ -1942,6 +2223,99 @@ void SettingsDialog::buildRecord(QVBoxLayout *root)
 
         connect(detect, &QPushButton::clicked, this, &SettingsDialog::rebuildMicDevices);
         rebuildMicDevices();   // 打开设置时自动检测一次
+    }
+
+    // 延时录制：开始前在屏幕中央显示大数字倒数，默认 3 秒，范围 0~10 秒
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("延时录制"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("开始录制前在屏幕中央显示倒数，0 表示立即开始"));
+        row->addWidget(lab);
+        row->addStretch(1);
+
+        // 与自动清理上限相同的步进器：左右加减 + 中间可手动输入
+        auto *step = new QFrame(this);
+        step->setObjectName(QStringLiteral("limitStep"));
+        step->setStyleSheet(QStringLiteral(
+            "QFrame#limitStep{background:%1;border-radius:9px;}"
+            "QFrame#limitStep QPushButton{background:transparent;border:none;border-radius:6px;"
+            "color:%2;font-size:16px;font-weight:600;padding:0;}"
+            "QFrame#limitStep QPushButton:hover{background:%3;color:%4;}"
+            "QFrame#limitStep QLineEdit{background:transparent;border:none;color:%5;font-size:13px;"
+            "selection-background-color:%4;selection-color:%6;}")
+            .arg(UiMode::pick("#EDF1F7", "#2A303C"),
+                 UiMode::pick("#3A475C", "#C9D2E2"),
+                 UiMode::pick("#FFFFFF", "#3C465A"),
+                 Accent::softTextHex(),
+                 UiMode::pick("#33405A", "#DDE3EE"),
+                 UiMode::pick("#FFFFFF", "#2A303C")));
+        step->setFixedHeight(34);
+        auto *stepLay = new QHBoxLayout(step);
+        stepLay->setContentsMargins(3, 3, 3, 3);
+        stepLay->setSpacing(2);
+
+        auto *edit = new QLineEdit(
+            QString::number(qBound(0, store_->state.recordDelaySec, 10)), step);
+        recordDelayEdit_ = edit;
+        edit->setValidator(new QIntValidator(0, 999, edit));
+        edit->setFixedSize(64, 28);
+        edit->setAlignment(Qt::AlignCenter);
+        edit->setFrame(false);
+        edit->installEventFilter(this);
+
+        auto *minus = new QPushButton(QStringLiteral("−"), step);
+        auto *plus = new QPushButton(QStringLiteral("+"), step);
+        minus->setFixedSize(32, 28);
+        plus->setFixedSize(32, 28);
+        minus->setCursor(Qt::PointingHandCursor);
+        plus->setCursor(Qt::PointingHandCursor);
+        minus->setFocusPolicy(Qt::NoFocus);
+        plus->setFocusPolicy(Qt::NoFocus);
+        stepLay->addWidget(minus);
+        stepLay->addWidget(edit);
+        stepLay->addWidget(plus);
+        row->addWidget(step);
+        auto *unit = new QLabel(tr("秒"), this);
+        unit->setStyleSheet(muted);
+        row->addSpacing(4);
+        row->addWidget(unit);
+        addRow(row);
+
+        connect(minus, &QPushButton::clicked, this, [this, edit]{
+            bool ok = false;
+            int v = edit->text().trimmed().toInt(&ok);
+            if (!ok) v = qBound(0, store_->state.recordDelaySec, 10);
+            applyRecordDelay(qBound(0, v - 1, 10));
+        });
+        connect(plus, &QPushButton::clicked, this, [this, edit]{
+            bool ok = false;
+            int v = edit->text().trimmed().toInt(&ok);
+            if (!ok) v = qBound(0, store_->state.recordDelaySec, 10);
+            applyRecordDelay(qBound(0, v + 1, 10));
+        });
+        connect(edit, &QLineEdit::editingFinished, this, [this]{ applyRecordDelayEdit(); });
+    }
+
+    // 回溯录制：后台保留最近 1 分钟内的画面与声音，保存时从快捷菜单 / 托盘选择时长
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("回溯录制"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("开启后在后台保留最近 1 分钟内的画面与声音，点击快捷菜单或托盘「工具栏 → 回溯录制」选择时长即可保存"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        replayCheck_ = new ToggleSwitch(this);
+        replayCheck_->setChecked(store_->state.replayEnabled);
+        row->addWidget(replayCheck_);
+        addRow(row);
+        connect(replayCheck_, &QCheckBox::toggled, this, [this](bool on){
+            store_->state.replayEnabled = on;
+            store_->save();
+            emit replayEnabledChanged(on);
+        });
     }
 
     // 保存位置：主行只放标题与「更改」，路径作为二级设置单独一行（往里收）
@@ -2172,11 +2546,114 @@ void SettingsDialog::applyLimitChange(int kind)
     if (kind == 2 || kind == 3) emit cleanupRequested();
 }
 
+void SettingsDialog::applyRecordDelayEdit()
+{
+    if (!recordDelayEdit_ || recordDelayPrompting_) return;
+    const int current = qBound(0, store_->state.recordDelaySec, 10);
+    bool ok = false;
+    const int value = recordDelayEdit_->text().trimmed().toInt(&ok);
+    if (!ok) {
+        recordDelayEdit_->setText(QString::number(current));   // 非法输入恢复原值
+        return;
+    }
+    if (value < 0 || value > 10) {
+        // 超出 0~10 秒范围：弹窗提示并恢复原值
+        recordDelayPrompting_ = true;
+        QMessageBox::warning(this, tr("延时录制"),
+                             tr("延时录制时长需在 0 ~ 10 秒之间。"));
+        recordDelayPrompting_ = false;
+        recordDelayEdit_->setText(QString::number(current));
+        return;
+    }
+    recordDelayEdit_->setText(QString::number(value));
+    if (value == current) return;
+    store_->state.recordDelaySec = value;
+    store_->save();
+    emit recordDelayChanged(value);
+}
+
+void SettingsDialog::applyRecordDelay(int seconds)
+{
+    const int value = qBound(0, seconds, 10);
+    if (recordDelayEdit_) recordDelayEdit_->setText(QString::number(value));
+    const int current = qBound(0, store_->state.recordDelaySec, 10);
+    if (value == current) return;
+    store_->state.recordDelaySec = value;
+    store_->save();
+    emit recordDelayChanged(value);
+}
+
+int SettingsDialog::currentUsageMode() const
+{
+    const bool rope = store_->state.shelfEnabled && store_->state.edgePopup;
+    const bool quick = store_->state.sideDockSide != 3;
+    const bool launch = store_->state.launchDockSide != 3;
+    return (rope ? 1 : 0) | (quick ? 2 : 0) | (launch ? 4 : 0);
+}
+
+QString SettingsDialog::usageModeText(int mode) const
+{
+    switch (mode & 7) {
+    case 0: return tr("全部关闭");
+    case 1: return tr("只打开挂绳");
+    case 2: return tr("只打开快捷菜单");
+    case 3: return tr("打开挂绳和快捷菜单");
+    case 4: return tr("只打开启动菜单");
+    case 5: return tr("打开挂绳和启动菜单");
+    case 6: return tr("打开快捷菜单和启动菜单");
+    default: return tr("全部打开");
+    }
+}
+
+void SettingsDialog::applyUsageMode(int mode)
+{
+    const bool wantRope = (mode & 1) != 0;
+    const bool wantQuick = (mode & 2) != 0;
+    const bool wantLaunch = (mode & 4) != 0;
+
+    // 挂绳：打开时确保「挂绳悬挂图片」与顶部自动弹出都开启；
+    // 关闭时只关闭顶部自动弹出，保留已挂在绳子上的图片，方便随时切回。
+    if (wantRope) {
+        if (!store_->state.shelfEnabled) emit shelfEnabledChanged(true);
+        if (!store_->state.edgePopup) emit edgePopupChanged(true);
+    } else if (store_->state.edgePopup) {
+        emit edgePopupChanged(false);
+    }
+
+    // 快捷菜单 / 启动菜单：关闭置为「关闭」；打开时恢复默认位置（快捷菜单右 / 启动菜单左），
+    // 并处理「屏幕左右」与同侧冲突，保证两者可以同时打开。
+    const int oldQuick = store_->state.sideDockSide;
+    const int oldLaunch = store_->state.launchDockSide;
+    int quick = oldQuick;
+    int launch = oldLaunch;
+    if (!wantQuick) quick = 3;
+    else if (quick == 3) quick = 1;
+    if (!wantLaunch) launch = 3;
+    else if (launch == 3) launch = 0;
+    if (wantQuick && wantLaunch) {
+        if (quick == 2) quick = 1;
+        if (launch == 2) launch = 0;
+        if (sidePositionsOverlap(quick, launch))
+            launch = quick == 0 ? 1 : 0;
+    }
+    if (quick != oldQuick) emit sideDockSideChanged(quick);
+    if (launch != oldLaunch) emit launchDockSideChanged(launch);
+
+    syncFromState();
+}
+
+void SettingsDialog::refreshUsageModeButton()
+{
+    if (auto *btn = static_cast<ModePickerButton *>(usageModeButton_))
+        btn->setModeText(usageModeText(currentUsageMode()));
+}
+
 bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
 {
-    // 上限输入框：回车提交后失焦，不再停留在编辑状态
+    // 上限输入框与延时录制输入框：回车提交后失焦，不再停留在编辑状态
     if ((watched == imageLimitEdit_ || watched == textLimitEdit_
-         || watched == recordLimitEdit_ || watched == colorLimitEdit_)
+         || watched == recordLimitEdit_ || watched == colorLimitEdit_
+         || watched == recordDelayEdit_)
         && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent *>(event)->key();
         if (key == Qt::Key_Return || key == Qt::Key_Enter) {
@@ -2201,6 +2678,7 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
     else if (watched == captureHotkeyEdit_) hotkeyEdit = captureHotkeyEdit_;
     else if (watched == recordHotkeyEdit_) hotkeyEdit = recordHotkeyEdit_;
     else if (watched == pickerHotkeyEdit_) hotkeyEdit = pickerHotkeyEdit_;
+    else if (watched == gifHotkeyEdit_) hotkeyEdit = gifHotkeyEdit_;
 
     if (hotkeyEdit && event->type() == QEvent::FocusIn) {
         // 点击聚焦后清空，仅清空当前编辑器并居中提示等待用户按下新键
@@ -2214,12 +2692,14 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
     } else if (watched == recordPathLabel_ && event->type() == QEvent::Resize) {
         refreshRecordPathLabel();
     } else if ((watched == hotkeyLine_ || watched == captureHotkeyLine_
-                || watched == recordHotkeyLine_ || watched == pickerHotkeyLine_)
+                || watched == recordHotkeyLine_ || watched == pickerHotkeyLine_
+                || watched == gifHotkeyLine_)
                && event->type() == QEvent::Resize) {
         auto *line = static_cast<QLineEdit *>(watched);
         QLabel *hint = watched == hotkeyLine_ ? hotkeyHint_
             : watched == captureHotkeyLine_ ? captureHotkeyHint_
-            : watched == recordHotkeyLine_ ? recordHotkeyHint_ : pickerHotkeyHint_;
+            : watched == recordHotkeyLine_ ? recordHotkeyHint_
+            : watched == gifHotkeyLine_ ? gifHotkeyHint_ : pickerHotkeyHint_;
         if (hint) hint->setGeometry(line->rect());
     } else if (hotkeyEdit
                && (event->type() == QEvent::KeyPress
@@ -2244,7 +2724,8 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
             QTimer::singleShot(0, hotkeyEdit, [this, hotkeyEdit, modifiers]{
                 QLineEdit *line = hotkeyEdit == captureHotkeyEdit_ ? captureHotkeyLine_
                     : hotkeyEdit == recordHotkeyEdit_ ? recordHotkeyLine_
-                    : hotkeyEdit == pickerHotkeyEdit_ ? pickerHotkeyLine_ : hotkeyLine_;
+                    : hotkeyEdit == pickerHotkeyEdit_ ? pickerHotkeyLine_
+                    : hotkeyEdit == gifHotkeyEdit_ ? gifHotkeyLine_ : hotkeyLine_;
                 if (!line || !hotkeyEdit->hasFocus()
                     || !hotkeyEdit->keySequence().isEmpty()) return;
                 QStringList keys;
@@ -2273,6 +2754,7 @@ void SettingsDialog::applyHotkeyPlaceholder(QKeySequenceEdit *edit)
     else if (edit == captureHotkeyEdit_) { lineSlot = &captureHotkeyLine_; hintSlot = &captureHotkeyHint_; }
     else if (edit == recordHotkeyEdit_) { lineSlot = &recordHotkeyLine_; hintSlot = &recordHotkeyHint_; }
     else if (edit == pickerHotkeyEdit_) { lineSlot = &pickerHotkeyLine_; hintSlot = &pickerHotkeyHint_; }
+    else if (edit == gifHotkeyEdit_) { lineSlot = &gifHotkeyLine_; hintSlot = &gifHotkeyHint_; }
     if (!lineSlot || !hintSlot) return;
 
     QLineEdit *&line = *lineSlot;
@@ -2538,13 +3020,14 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
         return wrap;
     };
 
-    // 可修改热键：四个编辑器共用创建、清空与提交逻辑
-    // which：0 显示/收起挂绳、1 区域截图、2 录屏、3 取色器
+    // 可修改热键：五个编辑器共用创建、清空与提交逻辑
+    // which：0 显示/收起挂绳、1 区域截图、2 录屏、3 取色器、4 GIF 录制
     auto makeHotkeyBox = [this](const QString &sequence, int which) -> QWidget * {
         auto *edit = new QKeySequenceEdit(this);
         if (which == 1) captureHotkeyEdit_ = edit;
         else if (which == 2) recordHotkeyEdit_ = edit;
         else if (which == 3) pickerHotkeyEdit_ = edit;
+        else if (which == 4) gifHotkeyEdit_ = edit;
         else hotkeyEdit_ = edit;
         edit->setMaximumSequenceLength(1);
         edit->setClearButtonEnabled(false);
@@ -2569,6 +3052,7 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
             if (which == 1) return store_->state.captureHotkey;
             if (which == 2) return store_->state.recordHotkey;
             if (which == 3) return store_->state.pickerHotkey;
+            if (which == 4) return store_->state.gifHotkey;
             return store_->state.toggleHotkey;
         };
 
@@ -2596,6 +3080,7 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
             if (which == 1) emit captureHotkeyChanged(text);
             else if (which == 2) emit recordHotkeyChanged(text);
             else if (which == 3) emit pickerHotkeyChanged(text);
+            else if (which == 4) emit gifHotkeyChanged(text);
             else emit toggleHotkeyChanged(text);
             applyHotkeyPlaceholder(edit);
         });
@@ -2613,6 +3098,7 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
             if (which == 1) emit captureHotkeyChanged(QString());
             else if (which == 2) emit recordHotkeyChanged(QString());
             else if (which == 3) emit pickerHotkeyChanged(QString());
+            else if (which == 4) emit gifHotkeyChanged(QString());
             else emit toggleHotkeyChanged(QString());
         });
         return editWrap;
@@ -2622,6 +3108,7 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
     addRow(tr("区域截图"), makeHotkeyBox(store_->state.captureHotkey, 1));
     addRow(tr("录屏"), makeHotkeyBox(store_->state.recordHotkey, 2));
     addRow(tr("取色器"), makeHotkeyBox(store_->state.pickerHotkey, 3));
+    addRow(tr("GIF 录制"), makeHotkeyBox(store_->state.gifHotkey, 4));
 
     // 区域截图工具的内置快捷键：只展示，不可修改
     const QString shotTip = tr("截图工具内置快捷键，无法在此修改。");
@@ -2760,8 +3247,9 @@ void SettingsDialog::refreshAccentStyles()
         .arg(Accent::softHex())
         .arg(Accent::softTextHex())
         .arg(Accent::strongHex());
-    // 四个热键输入框同时刷新主题色，避免截图 / 录屏 / 取色器热键沿用旧样式
-    for (QLineEdit *line : {hotkeyLine_, captureHotkeyLine_, recordHotkeyLine_, pickerHotkeyLine_})
+    // 各热键输入框同时刷新主题色，避免截图 / 录屏 / 取色器 / GIF 热键沿用旧样式
+    for (QLineEdit *line : {hotkeyLine_, captureHotkeyLine_, recordHotkeyLine_,
+                            pickerHotkeyLine_, gifHotkeyLine_})
         if (line) line->setStyleSheet(hotkeyStyle);
 
     for (QAbstractButton *dot : accentDots_) {
@@ -2884,35 +3372,33 @@ void SettingsDialog::buildAppearance(QVBoxLayout *root)
         updateAccentPreview();      // 初始化色块 / 数值 / 渐变，不改主题色
     }
 
-    auto *grid = new QGridLayout;
-    grid->setContentsMargins(0, 0, 0, 0);
-    grid->setHorizontalSpacing(10);
-    grid->setVerticalSpacing(10);
-    for (int column = 0; column < 3; ++column) grid->setColumnStretch(column, 1);
-
-    themeGroup_ = new QButtonGroup(this);
-    themeGroup_->setExclusive(true);
-
-    const QVector<LineTheme> themes = LineTheme::all();
-    for (int i = 0; i < themes.size(); ++i) {
-        const LineTheme &t = themes.at(i);
-        auto *card = new ThemeCard(t.id, t.name, themePreview(t, QSize(130, 68)), this);
-        card->setToolTip(t.description);
-        if (t.id == store_->state.theme) card->setChecked(true);
-        themeGroup_->addButton(card, i);
-        grid->addWidget(card, i / 3, i % 3);   // 左右两栏后一行放三个外观
+    // 挂绳样式：与使用模式一致的下拉选择，弹层内悬停选项时显示预览图
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("挂绳样式"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("切换挂绳与图片卡片的整体风格"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        auto *btn = new ModePickerButton(this);
+        styleButton_ = btn;
+        btn->setModeText(LineTheme::byId(store_->state.theme).name);
+        row->addWidget(btn);
+        root->addLayout(row);
+        connect(btn, &QPushButton::clicked, this, [this, btn]{
+            auto *popup = new StylePickerPopup(this, LineTheme::all(), store_->state.theme,
+                [this, btn](const QString &themeId){
+                    if (themeId.isEmpty() || store_->state.theme == themeId) return;
+                    store_->state.theme = themeId;
+                    store_->save();
+                    if (auto *styleBtn = static_cast<ModePickerButton *>(btn))
+                        styleBtn->setModeText(LineTheme::byId(themeId).name);
+                    emit themeSelected(themeId);
+                });
+            showPickerPopup(btn, popup);
+        });
     }
-    root->addLayout(grid);
-
-    connect(themeGroup_, &QButtonGroup::idClicked, this, [this](int id){
-        auto *card = static_cast<ThemeCard *>(themeGroup_->button(id));
-        if (!card) return;
-        const QString themeId = card->themeId();
-        if (themeId.isEmpty() || store_->state.theme == themeId) return;
-        store_->state.theme = themeId;
-        store_->save();
-        emit themeSelected(themeId);
-    });
 
     // 卡片尺寸 / 挂绳不透明度：分段平铺，改动立即生效并持久化
     auto addIntSeg = [this, root](const QString &text, QButtonGroup **member,
@@ -3330,14 +3816,14 @@ void SettingsDialog::buildData(QVBoxLayout *root)
         refreshStorageAfterChange();
     });
 
-    // 清除无关视频：只保留软件自己录制的文件（录屏_yyyyMMdd_HHmmss.mp4 / Record_…），
+    // 清除无关视频：只保留软件自己录制的文件（录屏_yyyyMMdd_HHmmss.mp4 / 回溯_…），
     // 其余放进录像目录的视频视为外部文件，移入回收站
     connect(orphanVideoBtn, &QPushButton::clicked, this, [this, refreshStorageAfterChange]{
         QString folder = store_->state.recordFolder;
         if (folder.isEmpty()) folder = QDir(store_->root).filePath(QStringLiteral("Recordings"));
         QDir dir(folder);
         static const QRegularExpression own(
-            QStringLiteral("^(?:录屏_|Record_)\\d{8}_\\d{6}(?: \\(\\d+\\))?\\.mp4$"),
+            QStringLiteral("^(?:录屏_|Record_|回溯_|Replay_)\\d{8}_\\d{6}(?: \\(\\d+\\))?\\.mp4$"),
             QRegularExpression::CaseInsensitiveOption);
         const QStringList filters = {
             QStringLiteral("*.mp4"), QStringLiteral("*.mov"), QStringLiteral("*.avi"),
@@ -3423,7 +3909,7 @@ void SettingsDialog::buildData(QVBoxLayout *root)
     // 导出备份：异步调用系统 PowerShell 压缩 data/，按 zip 增长估算进度
     connect(exportBtn_, &QPushButton::clicked, this, [this]{
         if (exportProc_) return;
-        const QString defName = QStringLiteral("PicRope-backup-%1.zip")
+        const QString defName = QStringLiteral("LumoDock-backup-%1.zip")
             .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")));
         const QString dest = AppDialog::getSaveFileName(
             this, tr("导出数据备份"), defName, tr("Zip 压缩包 (*.zip)"));
@@ -3515,7 +4001,7 @@ void SettingsDialog::buildData(QVBoxLayout *root)
         if (confirm.exec() != QMessageBox::Yes) return;
 
         const QString ps = QStringLiteral(
-            "$tmp = Join-Path $env:TEMP ('PicRope_import_' + [guid]::NewGuid().ToString());"
+            "$tmp = Join-Path $env:TEMP ('LumoDock_import_' + [guid]::NewGuid().ToString());"
             "Expand-Archive -Path '%1' -DestinationPath $tmp -Force;"
             "$d = $tmp;"
             "if (-not (Test-Path (Join-Path $d 'config.json')) -and "
@@ -3558,7 +4044,7 @@ void SettingsDialog::buildData(QVBoxLayout *root)
 
             // 导入内容需重启才能完全生效
             QMessageBox done(QMessageBox::Question, tr("导入数据备份"),
-                             tr("数据已导入，需要重启图绳才能完全生效，是否立即重启？"),
+                             tr("数据已导入，需要重启灵坞才能完全生效，是否立即重启？"),
                              QMessageBox::Yes | QMessageBox::No);
             done.setDefaultButton(QMessageBox::Yes);
             if (done.exec() != QMessageBox::Yes) return;
@@ -3621,7 +4107,7 @@ void SettingsDialog::buildOther(QVBoxLayout *root)
         store_->save();
 
         QMessageBox done(QMessageBox::Question, tr("恢复默认设置"),
-                         tr("已恢复默认设置，重启后完全生效，是否立即重启图绳？"),
+                         tr("已恢复默认设置，重启后完全生效，是否立即重启灵坞？"),
                          QMessageBox::Yes | QMessageBox::No);
         done.setDefaultButton(QMessageBox::Yes);
         if (done.exec() != QMessageBox::Yes) return;

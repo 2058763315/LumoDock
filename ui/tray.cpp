@@ -4,7 +4,9 @@
 #include <QAction>
 #include <QApplication>
 #include <QIcon>
+#include <QPair>
 #include <QStyleFactory>
+#include <QVector>
 
 #include "state.h"
 #include "themes.h"
@@ -34,7 +36,7 @@ TrayController::TrayController(StateStore *store, QObject *parent)
 {
     icon_ = new QSystemTrayIcon(this);
     icon_->setIcon(QIcon(QStringLiteral(":/app.ico")));
-    icon_->setToolTip(tr("图绳 PicRope"));
+    icon_->setToolTip(tr("灵坞"));
     buildMenu();
     icon_->setContextMenu(menu_);
     connect(icon_, &QSystemTrayIcon::activated, this,
@@ -102,9 +104,24 @@ void TrayController::buildMenu()
     tools->setStyleSheet(menuStyle());
     tools->addAction(tr("拼图"), this, &TrayController::collageRequested);
     tools->addAction(tr("取色器"), this, &TrayController::colorPickerRequested);
+    actGif_ = tools->addAction(tr("GIF 录制"), this, &TrayController::gifRequested);
+    // 回溯录制：子菜单选择保存时长（与快捷菜单弹出选择一致，样式沿用托盘菜单）
+    QMenu *replayMenu = tools->addMenu(tr("回溯录制"));
+    replayMenu->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+    replayMenu->setStyleSheet(menuStyle());
+    const QVector<QPair<QString, int>> replayChoices = {
+        { tr("10 秒"), 10 }, { tr("30 秒"), 30 }, { tr("1 分钟"), 60 }
+    };
+    for (const auto &choice : replayChoices) {
+        QAction *act = replayMenu->addAction(choice.first);
+        const int sec = choice.second;
+        connect(act, &QAction::triggered, this, [this, sec]{
+            emit replayRequested(sec);
+        });
+    }
 
     menu_->addSeparator();
-    menu_->addAction(tr("退出图绳"), this, &TrayController::exitRequested);
+    menu_->addAction(tr("退出灵坞"), this, &TrayController::exitRequested);
 
     refresh();
 }
@@ -114,6 +131,13 @@ void TrayController::setRecording(bool recording)
     recording_ = recording;
     if (!actRecord_) return;
     actRecord_->setText(recording_ ? tr("停止录屏") : tr("开始录屏…"));
+}
+
+void TrayController::setGifRecording(bool recording)
+{
+    gifRecording_ = recording;
+    if (!actGif_) return;
+    actGif_->setText(gifRecording_ ? tr("停止 GIF 录制") : tr("GIF 录制"));
 }
 
 void TrayController::notify(const QString &title, const QString &message)

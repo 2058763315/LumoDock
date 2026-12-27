@@ -22,6 +22,7 @@ public:
     void refresh();                       // 依据 StateStore 刷新开关状态
     void refreshUiMode();                 // 明暗主题切换后刷新菜单配色
     void setRecording(bool recording);    // 更新「开始/停止录屏」菜单项
+    void setGifRecording(bool recording); // 更新工具栏「GIF 录制 / 停止 GIF 录制」菜单项
     void notify(const QString &title, const QString &message);   // 托盘气泡提示
     QSystemTrayIcon *icon() const { return icon_; }
 
@@ -38,8 +39,10 @@ signals:
     void settingsRequested();
     void captureRequested();
     void recordRequested();
+    void gifRequested();
     void collageRequested();
     void colorPickerRequested();
+    void replayRequested(int seconds); // 回溯录制：保存最近 seconds 秒
     void openFolderRequested();
     void clearShelfRequested();
     void exitRequested();
@@ -58,5 +61,7 @@ private:
     QAction *actHang_ = nullptr;
     QAction *actCapture_ = nullptr;
     QAction *actRecord_ = nullptr;
+    QAction *actGif_ = nullptr;
     bool recording_ = false;
+    bool gifRecording_ = false;
 };

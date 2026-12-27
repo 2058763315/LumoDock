@@ -647,8 +647,7 @@ void ShelfWindow::edgeTick()
     if (avoidingCaption_ && !down && !shown_) {
         avoidingCaption_ = false;
         if (cur.y() >= b.top() && cur.y() < b.top() + 220
-            && cur.x() >= b.left() && cur.x() < b.right()
-            && !Win32::foregroundFullscreen(windowHandle())) {
+            && cur.x() >= b.left() && cur.x() < b.right()) {
             setScreenGeom(b);
             slideIn(0);
         }
@@ -662,9 +661,8 @@ void ShelfWindow::edgeTick()
     }
     prevDown_ = down;
 
-    // 鼠标在屏幕顶边停留片刻 → 展开（可在托盘临时关闭）
-    if (edgePopup_ && nearTop && !down && !suppressEdge_
-        && !Win32::foregroundFullscreen(windowHandle())) {
+    // 鼠标在屏幕顶边停留片刻 → 展开（可在托盘临时关闭）；与侧边菜单一致，全屏程序前台时同样可以唤醒
+    if (edgePopup_ && nearTop && !down && !suppressEdge_) {
         if (edgeSince_ < 0) edgeSince_ = now;
         else if (now - edgeSince_ >= edgeMs_ && (!shown_ || screenGeom_ != b)) {
             setScreenGeom(b);
@@ -673,9 +671,6 @@ void ShelfWindow::edgeTick()
     } else {
         edgeSince_ = -1;
     }
-
-    if (shown_ && Win32::foregroundFullscreen(windowHandle()) && !overInteractive())
-        slideOut();
 
     // 只在鼠标位于卡片/按钮上时接收点击，其余区域穿透到下层窗口
     const bool over = shown_ && overInteractive();
@@ -1009,12 +1004,14 @@ void ShelfWindow::paintEvent(QPaintEvent *)
     p.setPen(QPen(theme_.ropeHighlight, qMax<qreal>(1.0, w / 2.4), Qt::SolidLine, Qt::RoundCap));
     p.drawPath(rope.translated(0, -0.9));
 
-    // 左端的小钉（右端由工具托板的吊绳收尾）
+    // 两端的小钉：像钉在墙上的图钉，左右对称
     p.setPen(Qt::NoPen);
     p.setBrush(theme_.ropeColor.darker(125));
     p.drawEllipse(QPointF(x1, ropeY), 3.2, 3.2);
+    p.drawEllipse(QPointF(x2, ropeY), 3.2, 3.2);
     p.setBrush(QColor(255, 255, 255, 110));
     p.drawEllipse(QPointF(x1 - 0.7, ropeY - 0.9), 1.2, 1.2);
+    p.drawEllipse(QPointF(x2 + 0.7, ropeY - 0.9), 1.2, 1.2);
 
     // 右侧工具托板：用一根短绳吊在绳子下方
     if (hideBtn_) {

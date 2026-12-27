@@ -2,12 +2,31 @@
 
 #include <QFile>
 #include <QBuffer>
+#include <QImageReader>
 #include <QCryptographicHash>
 #include <QByteArrayView>
 
 namespace {
 const qint64 kMaxBytes = 64LL * 1024 * 1024;
 const qint64 kMaxPixels = 80000000LL;
+
+// 判断一帧是否几乎全黑（用于跳过 GIF 开头的空白黑帧）
+bool isMostlyBlack(const QImage &img)
+{
+    if (img.isNull() || img.width() <= 0 || img.height() <= 0) return true;
+    const int stepX = qMax(1, img.width() / 64);
+    const int stepY = qMax(1, img.height() / 64);
+    int total = 0;
+    int bright = 0;
+    for (int y = 0; y < img.height(); y += stepY) {
+        for (int x = 0; x < img.width(); x += stepX) {
+            const QRgb c = img.pixel(x, y);
+            ++total;
+            if (qMax(qRed(c), qMax(qGreen(c), qBlue(c))) > 12) ++bright;
+        }
+    }
+    return total == 0 || bright * 100 < total;   // 亮像素不足 1% 视为空白黑帧
+}
 
 // 从 QImage 构造 ImageContent，并做尺寸校验
 ImageContent build(const QImage &full, bool fingerprint)
@@ -71,7 +90,27 @@ ImageContent ImageContent::decode(const QByteArray &bytes, bool fingerprint)
 {
     if (bytes.isEmpty() || bytes.size() > kMaxBytes) return ImageContent();
     QImage full;
-    if (!full.loadFromData(bytes)) return ImageContent();
+    if (bytes.startsWith("GIF87a") || bytes.startsWith("GIF89a")) {
+        // 动图 GIF：若开头是空白黑帧，缩略图改用第一帧有内容的画面
+        QBuffer buffer;
+        buffer.setData(bytes);
+        if (buffer.open(QIODevice::ReadOnly)) {
+            QImageReader reader(&buffer);
+            const int count = reader.imageCount();
+            QImage firstFrame;
+            if (count > 1) {
+                const int limit = qMin(count, 16);
+                for (int i = 0; i < limit; ++i) {
+                    const QImage frame = reader.read();
+                    if (frame.isNull()) break;
+                    if (firstFrame.isNull()) firstFrame = frame;
+                    if (!isMostlyBlack(frame)) { full = frame; break; }
+                }
+            }
+            if (full.isNull()) full = firstFrame;
+        }
+    }
+    if (full.isNull() && !full.loadFromData(bytes)) return ImageContent();
     return build(full, fingerprint);
 }
 

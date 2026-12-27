@@ -177,7 +177,7 @@ void OcrRunner::recognize(const QImage &image, int languageMode)
     stage_ = 0;
 
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-    const QString name = QStringLiteral("PicRope-ocr-%1.png")
+    const QString name = QStringLiteral("LumoDock-ocr-%1.png")
         .arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
     imagePath_ = QDir(dir).filePath(name);
     if (!image_.save(imagePath_, "PNG")) {

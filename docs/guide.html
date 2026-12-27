@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>使用文档 · 图绳 PicRope</title>
-<meta name="description" content="图绳 PicRope 使用文档：安装与启动、截图收集、顶部绳子、图片篮子、文字笔记、内置查看器、录屏与录屏胶卷、设置项与快捷键。">
+<title>使用文档 · 灵坞 LumoDock</title>
+<meta name="description" content="灵坞 LumoDock 使用文档：安装与启动、截图收集、顶部挂绳、图片篮子、文字笔记、内置查看器、录屏、GIF 录制、回溯录制、拼图、快捷菜单、启动菜单、设置项与快捷键。">
 <meta name="theme-color" content="#f3f6fa">
-<link rel="icon" href="./app.ico" type="image/x-icon">
-<link rel="apple-touch-icon" href="./app.ico">
-<link rel="stylesheet" href="style.css?v=1.2.1">
+<link rel="icon" href="./app.png" type="image/png">
+<link rel="apple-touch-icon" href="./app.png">
+<link rel="stylesheet" href="style.css?v=2.0.0">
 <style>
 /* 更新记录：分条目卡片列表 */
 .doc .log{display:flex;flex-direction:column;gap:12px;margin:8px 0 24px}
@@ -36,14 +36,14 @@
 <header class="nav">
   <div class="container">
     <a class="brand" href="index.html">
-      <img src="./app.ico" alt="图绳 PicRope 图标" width="26" height="26">
-      <span>图绳 <small>PicRope</small></span>
+      <img src="./app.png" alt="灵坞 LumoDock 图标" width="26" height="26">
+      <span>灵坞 <small>LumoDock</small></span>
     </a>
     <nav class="nav-links">
       <a href="index.html#features">功能</a>
       <a href="index.html#basket">篮子</a>
       <a href="index.html#notes">文字</a>
-      <a href="index.htm#record">录屏</a>
+      <a href="index.html#record">录屏</a>
       <a href="index.html#collage">拼图</a>
       <a href="index.html#download">下载</a>
       <a href="index.html#faq">常见问题</a>
@@ -69,7 +69,7 @@
   <div class="container doc-hero">
     <div class="crumb"><a href="index.html">首页</a> / 使用文档</div>
     <h1>使用文档</h1>
-    <p>从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.2.1 版本，Windows 10 / 11 64 位。</p>
+    <p>从安装到日常使用，按顺序读一遍大约十分钟。适用于 2.0.0 版本，Windows 10 / 11 64 位。</p>
   </div>
 
   <div class="container doc-shell">
@@ -85,6 +85,7 @@
         <a href="#viewer">内置查看器</a>
         <a href="#collage">拼图</a>
         <a href="#record">录屏</a>
+        <a href="#gif">GIF 录制</a>
         <a href="#quick-menu">快捷菜单</a>
         <a href="#launch-menu">启动菜单</a>
         <a href="#settings">设置项</a>
@@ -98,10 +99,10 @@
     <article class="doc">
 
       <h2 id="start">快速开始</h2>
-      <p>图绳由托盘图标常驻运行，界面主要是一条贴在屏幕顶部的绳子。启动后：</p>
+      <p>灵坞由托盘图标常驻运行，界面以屏幕边缘呼出的快捷菜单、启动菜单和顶部的挂绳为主，把截图、录屏、GIF、取色、拼图、图片与文字收集集中在一个桌面坞里。启动后：</p>
       <ul>
-        <li>托盘区出现图绳图标，右键可打开全部菜单</li>
-        <li>把鼠标移到屏幕上边缘，绳子自动展开</li>
+        <li>托盘区出现灵坞图标，右键可打开全部菜单</li>
+        <li>把鼠标移到屏幕左 / 右边缘呼出快捷菜单，移到顶部边缘展开挂绳</li>
         <li>之后每次截图，图片会自动挂到绳子上</li>
       </ul>
 
@@ -110,23 +111,23 @@
       <table>
         <thead><tr><th>版本</th><th>说明</th></tr></thead>
         <tbody>
-          <tr><td>安装版</td><td>双击 <code>PicRope-1.2.1-Setup.exe</code> 按向导安装，可选开机自启；升级与卸载都会保留 <code>data</code> <span data-i18n="folder">目录</span></td></tr>
-          <tr><td>绿色版</td><td>解压 <code>PicRope-1.2.1-win64.zip</code> 后直接运行 <code>PicRope.exe</code>，不写系统目录</td></tr>
+          <tr><td>安装版</td><td>双击 <code>LumoDock-2.0.0-x64-setup.exe</code> 按向导安装，可选开机自启；升级与卸载都会保留 <code>data</code> <span data-i18n="folder">目录</span></td></tr>
+          <tr><td>绿色版</td><td>解压 <code>LumoDock-2.0.0-win64.zip</code> 后直接运行 <code>LumoDock.exe</code>，不写系统目录</td></tr>
         </tbody>
       </table>
 
       <div class="callout">
-        图绳使用单实例锁。已经有一个实例在运行时，再次启动会提示「图绳已在运行」，不会有第二个图标出现。
+        灵坞使用单实例锁。已经有一个实例在运行时，再次启动会提示「灵坞已在运行」，不会有第二个图标出现。
       </div>
 
       <h2 id="collect">截图收集</h2>
-      <p>图绳自带区域截图与标注，也负责截图之后的收集与管理，来源有三处：</p>
+      <p>灵坞自带区域截图与标注，也负责截图之后的收集与管理，来源有三处：</p>
       <ul>
         <li><strong>内置截图</strong>：按 <span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">S</span> 调出区域截图（可在「设置 → 快捷键」自定义）；矩形、椭圆、箭头、画笔、文字与贴图选中后支持四角、四边中点共 8 个缩放手柄，四角自由改变宽高，边中点只调整对应方向，文字可独立横向 / 纵向拉伸，并兼容旋转、滚轮缩放与拖动移动。马赛克与贴画窗口能力保留；长截图完成后进入编辑画布，可裁剪、标注并按原始分辨率导出</li>
         <li><strong>剪贴板</strong>：复制图片、或用 <span class="kbd">Win</span> <span class="kbd">Shift</span> <span class="kbd">S</span> 等系统截图后，图片同样会自动保存并挂上绳子</li>
         <li><strong>「屏幕截图」文件夹</strong>：系统截图工具存入的图片也会被收集</li>
       </ul>
-      <p>同一张图片经多个来源出现时，图绳按<strong>图片内容</strong>去重，只保留一张，不会重复挂两次。</p>
+      <p>同一张图片经多个来源出现时，灵坞按<strong>图片内容</strong>去重，只保留一张，不会重复挂两次。</p>
       <p>剪贴板收集行为可以在托盘菜单里分别关闭：<code>剪贴板收集 · 图片</code>、<code>剪贴板收集 · 文字</code>。</p>
 
       <h3>贴画窗口</h3>
@@ -137,7 +138,7 @@
       <p>取景框与选区之间保留透明间隔且禁用系统投影，避免主题色边框被拍入；横向 / 纵向滚动帧的静止栏、悬停高亮与大位移由鲁棒配准容忍。长截图完成后进入独立编辑画布：图片可用滚轮以光标为中心缩放、按住左键拖动、使用 <code>+</code> / <code>-</code> 缩放、<code>0</code> 恢复适配；每次重绘会以不透明底清空旧缓冲，连续缩放不会出现背景残影。裁剪范围保存为原图坐标，手动裁剪宽高独立。</p>
 
       <h2 id="rope">顶部绳子</h2>
-      <p>绳子贴在屏幕顶部边缘，平时隐藏。鼠标移到上边缘时展开，离开后自动收起，也可以通过托盘菜单的<code>显示/收起</code>或快捷键 <span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">T</span> 手动切换。即使软件内的面板窗口打开，挂绳与快捷菜单也不会保持展开，仍按各自的收起延迟自动收回。</p>
+      <p>绳子贴在屏幕顶部边缘，平时隐藏，左右两端各有一枚图钉。鼠标移到上边缘时展开，离开后自动收起，也可以通过托盘菜单的<code>显示/收起</code>或快捷键 <span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">T</span> 手动切换。即使软件内的面板窗口打开，挂绳与快捷菜单也不会保持展开，仍按各自的收起延迟自动收回。全屏程序运行时，挂绳同样可以从屏幕顶边唤醒并保持展开，与快捷菜单、启动菜单的唤醒逻辑一致。</p>
       <p>鼠标在挂绳图片上停留片刻，会在图片下方显示大图预览；预览窗口不接收鼠标输入，不会影响单击复制、双击打开或拖拽。该功能可在「设置 → 功能 → 挂绳悬挂图片 → 鼠标指向图片时预览」中关闭。</p>
 
       <h3>取色器</h3>
@@ -206,7 +207,22 @@
         <li><strong>全屏</strong>：点工具条上的<code>全屏录制</code>按钮，或按 <span class="kbd">Enter</span> 开始</li>
       </ul>
       <p>工具条上还有扬声器与麦克风两个图标，用来开关本次录制的声音：关闭时图标变暗并划线，没有检测到麦克风时麦克风图标置灰。按 <span class="kbd">Esc</span> 取消。</p>
+      <p>工具条上的「延时录制」步进器可设置 0~10 秒延时（默认 3 秒），「设置 → 录屏 → 延时录制」也可用加减或手动输入调整，超出 0~10 秒会弹窗提示并恢复原值；两处保持同步。设置延时后点击开始，屏幕中央会显示半透明圆底的大数字倒数，不拦截鼠标、不抢焦点，按 <span class="kbd">Esc</span> 或再次按录屏热键可取消，倒数结束后才真正开始录制。</p>
       <p>开始后屏幕上会出现悬浮控制条，显示计时，可随时暂停 / 继续、取消（立即停止并丢弃本次录制、删除文件）或停止，也能拖到任意位置；控制条与录制边框不会被录进画面。取消录制以及录制成功或失败都不会再弹出系统通知或托盘气泡，录制失败时仍会给出错误提示。</p>
+
+      <h3>回溯录制</h3>
+      <p>「设置 → 录屏 → 回溯录制」开关默认关闭；开启后软件在后台持续保留最近 1 分钟的画面与声音（系统声音与麦克风混合），平时不写盘。</p>
+      <ul>
+        <li>点击快捷菜单的「回溯录制」会在按钮旁弹出时长选择卡片，提供 10 秒 / 30 秒 / 1 分钟三档</li>
+        <li>托盘右键菜单「工具栏 → 回溯录制」提供相同的 10 秒 / 30 秒 / 1 分钟子菜单，样式沿用托盘菜单</li>
+        <li>选择时长后，软件会把最近对应时长的缓冲编码为 MP4 保存到录像目录（文件名 <code>回溯_yyyyMMdd_HHmmss.mp4</code>）；录制时长不足时直接保存已有内容，不会失败</li>
+        <li>保存完成后自动刷新录屏胶卷与挂绳角标，并参与自动清理；回溯录制不弹出系统通知，错误写入 <code>data/error.log</code></li>
+        <li>未开启回溯录制时点击快捷菜单或托盘入口，会弹窗提示先在「设置 → 录屏」中开启</li>
+        <li>快捷菜单显示项支持单独开关「回溯录制」</li>
+      </ul>
+
+      <h3 id="gif">GIF 录制</h3>
+      <p>按 Ctrl + Alt + 2 打开 GIF 选区，选择窗口、自定义区域或全屏后开始录制，同样支持延时倒数、暂停 / 继续、取消与停止。录好的 GIF 动图自动保存到 data/Captures 并收进图片篮子，在内置查看器中双击即可播放动画；图片篮子缩略图会自动跳过开头的空白帧。</p>
 
       <h3>画面与文件</h3>
       <ul>
@@ -238,9 +254,11 @@
       <h2 id="quick-menu">快捷菜单</h2>
       <p>快捷菜单从屏幕左 / 右边缘滑出，集中提供常用功能入口，可在「设置 → 功能 → 快捷菜单」中配置显示项与行为。</p>
       <ul>
-        <li>入口包含图片篮子、文字笔记、录屏胶卷、取色记录、拼图、区域截图、录屏、取色器与设置，可逐项开关或一键切换默认显示 / 自定义 / 全部隐藏</li>
+        <li>入口包含图片篮子、文字笔记、录屏胶卷、取色记录、拼图、区域截图、录屏、GIF 录制、回溯录制、取色器与设置，可逐项开关或一键切换默认显示 / 自定义 / 全部隐藏</li>
+        <li>点击「回溯录制」会在按钮旁弹出 10 秒 / 30 秒 / 1 分钟选择卡片，保存对应时长的回溯片段；回溯录制未开启时点击会弹窗提示先在「设置 → 录屏」中开启</li>
         <li>位置支持屏幕左侧 / 屏幕右侧 / 屏幕左右 / 关闭，默认屏幕右侧；与启动菜单占用同一侧时会弹窗确认并自动关闭另一个菜单</li>
         <li>显示延迟与收起延迟可分别设置；即使软件内面板打开，也会按收起延时自动收回</li>
+        <li>「设置 → 功能 → 通用 → 使用模式」可一键切换全部打开 / 全部关闭或只保留部分菜单</li>
       </ul>
 
       <h2 id="launch-menu">启动菜单</h2>
@@ -262,8 +280,8 @@
       <table>
         <thead><tr><th>设置</th><th>说明</th></tr></thead>
         <tbody>
-          <tr><td>开机时自动启动图绳</td><td>功能页第一项；绿色版可直接开启，与安装包写入同一注册表项，安装时勾选的自启也能在这里关闭</td></tr>
-          <tr><td>挂绳悬挂图片</td><td>挂绳图片总开关；关闭后只不挂图，挂绳本身与顶部弹出照常。下方「新图片自动上绳」和「鼠标指向图片时预览」会变灰禁用，但不会连带改写它们原先的开关值</td></tr>
+          <tr><td>开机时自动启动灵坞</td><td>功能页第一项；绿色版可直接开启，与安装包写入同一注册表项，安装时勾选的自启也能在这里关闭</td></tr>
+          <tr><td>挂绳悬挂图片</td><td>挂绳图片总开关（开关旁注明「启用和关闭挂绳功能」）；关闭后只不挂图，挂绳本身与顶部弹出照常。下方「新图片自动上绳」和「鼠标指向图片时预览」会变灰禁用，但不会连带改写它们原先的开关值</td></tr>
           <tr><td>鼠标移到屏幕顶部自动弹出挂绳</td><td>与托盘菜单的<code>自动弹出</code>实时双向同步，状态会保存</td></tr>
           <tr><td>剪贴板收集 · 图片</td><td>与托盘菜单同步；关闭后复制的新图片不再收集</td></tr>
           <tr><td>剪贴板收集 · 文字</td><td>与托盘菜单同步；关闭后复制的新文字不再收集</td></tr>
@@ -275,7 +293,7 @@
           <tr><td>文字笔记上限</td><td>文字笔记总数上限，默认 500</td></tr>
           <tr><td>录屏胶卷上限</td><td>录像目录中的 mp4 总数上限，默认 100；调整后立即按新上限清理</td></tr>
           <tr><td>取色记录上限</td><td>不同颜色记录上限，默认 500；自动清理时优先删除最旧的非收藏颜色</td></tr>
-          <tr><td>快捷菜单</td><td>一级为「默认显示 / 自定义 / 全部隐藏」；二级包含图片篮子 / 文字笔记 / 录屏胶卷 / 取色记录 / 拼图 / 区域截图 / 录屏 / 取色器 / 设置，可逐项开关</td></tr>
+          <tr><td>快捷菜单</td><td>一级为「默认显示 / 自定义 / 全部隐藏」；二级包含图片篮子 / 文字笔记 / 录屏胶卷 / 取色记录 / 拼图 / 区域截图 / 录屏 / GIF 录制 / 回溯录制 / 取色器 / 设置，可逐项开关</td></tr>
           <tr><td>快捷菜单位置</td><td>屏幕左侧 / 屏幕右侧 / 屏幕左右 / 关闭，默认屏幕右侧；选择关闭后快捷菜单不再滑出，与启动菜单占用同一侧时会弹窗确认并关闭另一个菜单</td></tr>
           <tr><td>快捷菜单显示延迟</td><td>立即 / 0.2s / 0.3s（默认）/ 0.5s / 0.8s；鼠标碰到屏幕边缘后停留多久才滑出快捷菜单</td></tr>
           <tr><td>快捷菜单收起延迟</td><td>立即 / 0.3s / 0.8s（默认）/ 1.2s / 1.5s / 从不；鼠标离开快捷菜单后多久自动收起</td></tr>
@@ -286,6 +304,7 @@
           <tr><td>移除全部快捷方式</td><td>点击「一键移除」清空启动菜单中的全部快捷方式，操作前会弹窗确认</td></tr>
           <tr><td>文字渲染</td><td>平滑 / 清晰，默认平滑；平滑不做笔画对齐，笔画更饱满，清晰让笔画对齐像素、更锐利</td></tr>
           <tr><td>搜索清空后</td><td>回到顶部（默认）/ 保持选中，应用于图片篮子、文字笔记、录屏胶卷与取色记录；保持选中时，搜索期间保留仍匹配的选中项，清空搜索后恢复多选与当前项并自动滚动定位到当前项</td></tr>
+          <tr><td>使用模式</td><td>下拉选择（样式与拼图方式一致）：全部打开 / 全部关闭 / 只打开挂绳 / 只打开快捷菜单 / 只打开启动菜单 / 打开挂绳和快捷菜单 / 打开挂绳和启动菜单 / 打开快捷菜单和启动菜单；一键同步挂绳自动弹出、快捷菜单与启动菜单的位置开关，同时打开两个侧边菜单时自动处理同侧冲突</td></tr>
           <tr><td>显示延迟</td><td>鼠标碰到屏幕顶边后停留多久才展开挂绳：立即 / 0.2 / 0.3 / 0.5 / 0.8 秒，默认 0.3 秒；立即则鼠标一到顶边马上展开</td></tr>
           <tr><td>收起延迟</td><td>立即 / 0.3 / 0.8 / 1.2 / 1.5 秒 / 从不，默认 1.2 秒；立即在鼠标离开后马上收起，从不仅关闭自动收起</td></tr>
         </tbody>
@@ -302,13 +321,15 @@
           <tr><td>录制鼠标指针</td><td>桌面复制本身不含光标，勾选后由软件叠加到画面中</td></tr>
           <tr><td>系统声音</td><td>录制电脑正在播放的声音（扬声器回环），默认开启</td></tr>
           <tr><td>麦克风</td><td>点「检测设备」刷新可用麦克风并单选，与系统声音混合成同一条音轨</td></tr>
+          <tr><td>延时录制</td><td>开始录制前在屏幕中央显示大数字倒数，默认 3 秒，范围 0~10 秒；步进器支持手动输入与加减，超出范围弹窗提示并恢复原值，与选区工具条同步</td></tr>
+          <tr><td>回溯录制</td><td>默认关闭；开启后在后台保留最近 1 分钟的画面与声音，通过快捷菜单或托盘「工具栏 → 回溯录制」选择 10 秒 / 30 秒 / 1 分钟保存为 MP4</td></tr>
           <tr><td>保存位置</td><td>默认保存在数据目录下的 <code>Recordings</code>，路径单独一行显示，右侧「打开」「更改」按钮可直接操作</td></tr>
         </tbody>
       </table>
       <div class="callout">麦克风开关在录制时用选区工具条上的图标控制，设置里只决定用哪一支麦克风。</div>
 
       <h3>快捷键</h3>
-      <p>「显示 / 收起挂绳」「区域截图」「录屏」与「取色器」的热键都可以自定义：点进输入框，按下新的组合键即可，默认分别为 <span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">T</span>、<span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">S</span>、<span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">R</span> 与 <span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">1</span>。</p>
+      <p>「显示 / 收起挂绳」「区域截图」「录屏」「取色器」与「GIF 录制」的热键都可以自定义：点进输入框，按下新的组合键即可，默认分别为 Ctrl + Alt + T、Ctrl + Alt + S、Ctrl + Alt + R、Ctrl + Alt + 1 与 Ctrl + Alt + 2。</p>
       <p>热键必须包含 Ctrl、Alt、Shift 或 Win 之一；修改后立即生效并保存。若与其它程序冲突，会提示并回滚到上一个可用热键。</p>
       <p>每个可编辑热键右侧都有清空按钮；点击后对应全局热键会被注销，输入框显示「无」，重启后仍保持未绑定状态。再次点进输入框并按下组合键即可重新启用。</p>
       <p>栏目中会列出全部快捷键：灰色带锁标记的是系统或查看器内置，鼠标移上去会说明来源，无法在此修改。</p>
@@ -335,7 +356,7 @@
           <tr><td>导入数据备份</td><td>从备份 zip 恢复设置与数据；导入异步进行，完成后行内提示「导入完成」并询问是否立即重启</td></tr>
           <tr><td>打开数据目录</td><td>直接打开 <code>data</code> 文件夹，查看图片与配置</td></tr>
           <tr><td>清除无关图片</td><td>扫描图片收集目录中未被软件记录引用的图片并移入回收站</td></tr>
-          <tr><td>清除无关视频</td><td>扫描录像目录中不受软件控制的视频（只保留软件自己录制的 <code>录屏_yyyyMMdd_HHmmss.mp4</code>）并移入回收站</td></tr>
+          <tr><td>清除无关视频</td><td>扫描录像目录中不受软件控制的视频（只保留软件自己录制的 <code>录屏_yyyyMMdd_HHmmss.mp4</code> 与 <code>回溯_yyyyMMdd_HHmmss.mp4</code>）并移入回收站</td></tr>
           <tr><td>清空图片篮子</td><td>清空挂绳与图片篮子中的全部图片，软件数据目录内的图片移入回收站，外部原图保留</td></tr>
           <tr><td>清空文字笔记</td><td>永久删除全部文字笔记，无法撤销</td></tr>
           <tr><td>清空录屏胶卷</td><td>清空录屏胶卷中的全部录屏，文件移入回收站</td></tr>
@@ -366,16 +387,17 @@
       </table>
 
       <h3>关于</h3>
-      <p>显示当前版本号，并可手动<code>检查更新</code>。勾选<code>自动检查更新</code>后，启动时会自动查询新版本；发现新版本时可下载并启动安装程序；右侧「项目链接」可用默认浏览器打开图绳项目主页。</p>
+      <p>显示当前版本号，并可手动<code>检查更新</code>。勾选<code>自动检查更新</code>后，启动时会自动查询新版本；发现新版本时可下载并启动安装程序；右侧「项目链接」可用默认浏览器打开灵坞项目主页。</p>
 
       <h2 id="shortcuts">快捷键</h2>
-      <p>前四项可在「设置 → 快捷键」中修改或清空：点进输入框按下新的组合键即可，右侧按钮可清空为「无」；其余是截图工具与内置查看器自带的快捷键，只作展示，不能修改。</p>
+      <p>前五项可在「设置 → 快捷键」中修改或清空：点进输入框按下新的组合键即可，右侧按钮可清空为「无」；其余是截图工具与内置查看器自带的快捷键，只作展示，不能修改。</p>
       <table>
         <thead><tr><th>快捷键</th><th>作用</th></tr></thead>
         <tbody>
           <tr><td><span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">T</span></td><td>显示 / 收起挂绳（默认，可在设置 →「快捷键」中修改）</td></tr>
           <tr><td><span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">S</span></td><td>区域截图与标注（默认，可在设置 →「快捷键」中修改）</td></tr>
           <tr><td><span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">R</span></td><td>开始 / 停止录屏（默认，可在设置 →「快捷键」中修改）</td></tr>
+          <tr><td><span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">2</span></td><td>开始 / 停止 GIF 录制（默认，可在设置 →「快捷键」中修改）</td></tr>
           <tr><td><span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">1</span></td><td>打开取色器（默认，可在设置 →「快捷键」中修改或清空）</td></tr>
           <tr><td><span class="kbd">V</span> <span class="kbd">R</span> <span class="kbd">E</span> <span class="kbd">A</span> <span class="kbd">F</span> <span class="kbd">M</span> <span class="kbd">T</span></td><td>截图 · 工具切换：选择 / 矩形 / 椭圆 / 箭头 / 画笔 / 马赛克 / 文字（内置，不可修改）</td></tr>
           <tr><td><span class="kbd">Ctrl</span> <span class="kbd">Z</span></td><td>截图 · 撤销（内置，不可修改）</td></tr>
@@ -396,8 +418,61 @@
 
         <article class="log-entry is-latest">
           <div class="log-head">
-            <span class="log-ver">1.2.1</span>
+            <span class="log-ver">2.0.0</span>
             <span class="log-tag">最新</span>
+          </div>
+
+          <p class="log-sub">GIF 录制</p>
+          <ul class="log-list">
+            <li>新增 GIF 动图录制：快捷菜单与托盘「工具栏 → GIF 录制」均提供入口，默认热键 Ctrl + Alt + 2，可在「设置 → 快捷键」中修改或清空</li>
+            <li>支持窗口、自定义区域与全屏录制，复用录屏选区浮层与悬浮控制条，支持延时倒数、暂停 / 继续、取消与停止</li>
+            <li>采用帧间透明差分、局部调色板与 LZW 压缩编码为 GIF89a，最长边超过 1280 自动等比缩小</li>
+            <li>录好的 GIF 自动保存到 data/Captures 并收进图片篮子；内置查看器支持 GIF 动图播放，图片篮子缩略图自动跳过开头的空白黑帧</li>
+          </ul>
+
+          <p class="log-sub">回溯录制与延时录制</p>
+          <ul class="log-list">
+            <li>录屏选区工具条与「设置 → 录屏」新增延时录制（0~10 秒，默认 3 秒），步进器支持手动输入与加减，超出范围弹窗提示</li>
+            <li>开始录制前屏幕中央显示大数字倒数（不拦截鼠标、不抢焦点），Esc 或再次按录屏热键可取消</li>
+            <li>「设置 → 录屏」新增回溯录制开关（默认关闭），开启后后台保留最近 1 分钟画面与声音</li>
+            <li>快捷菜单新增「回溯录制」，点击后在按钮旁弹出 10 秒 / 30 秒 / 1 分钟选择；托盘「工具栏 → 回溯录制」提供相同时长子菜单</li>
+            <li>选择时长后保存对应时长的 MP4（回溯_yyyyMMdd_HHmmss.mp4），录制时长不足时直接保存已有内容；不弹系统通知</li>
+            <li>未开启回溯录制时点击入口会弹窗提示先在「设置 → 录屏」中开启</li>
+          </ul>
+
+          <p class="log-sub">使用模式与挂绳</p>
+          <ul class="log-list">
+            <li>「设置 → 功能 → 通用」在「搜索清空后」下方新增「使用模式」下拉选择，提供全部打开 / 全部关闭 / 只打开挂绳 / 只打开快捷菜单 / 只打开启动菜单 / 打开挂绳和快捷菜单 / 打开挂绳和启动菜单 / 打开快捷菜单和启动菜单</li>
+            <li>选择使用模式后同步挂绳自动弹出、快捷菜单与启动菜单的位置开关，自动处理同侧冲突</li>
+            <li>挂绳左右两端补上对称图钉；全屏程序运行时挂绳也能从屏幕顶边唤醒并保持展开，与侧边菜单唤醒逻辑一致</li>
+            <li>挂绳开关旁说明改为「启用和关闭挂绳功能」</li>
+          </ul>
+
+          <p class="log-sub">外观与选区界面</p>
+          <ul class="log-list">
+            <li>外观页「挂绳样式」改为与使用模式一致的下拉选择，不分组；鼠标悬停在选项上时在右侧显示该样式预览图</li>
+            <li>修复样式预览图圆角外透出窗口后方背景的问题</li>
+            <li>录屏与 GIF 录制选区工具条左侧不再显示文字描述与尺寸，选区尺寸改为跟在选区上方提示文字后面</li>
+            <li>内置查看器支持 GIF 动图逐帧播放，缩放、平移与切换图片照常可用；动图不提供旋转与编辑</li>
+          </ul>
+
+          <p class="log-sub">启动菜单</p>
+          <ul class="log-list">
+            <li>启动菜单启动后预热窗口与图标，消除首次滑出时的卡顿</li>
+            <li>滑出 / 收回动画改为平移静态快照，窗口保持贴边不动，拖动快捷方式到启动菜单时动画更流畅</li>
+          </ul>
+
+          <p class="log-sub">品牌与交付</p>
+          <ul class="log-list">
+            <li>软件更名为「灵坞 LumoDock」，版本号升级至 2.0.0；托盘、弹窗、设置页与官网文案同步更新</li>
+            <li>安装包与压缩包命名调整为 LumoDock-版本号-x64-setup.exe 与 LumoDock-版本号-win64.zip</li>
+            <li>英文翻译文件更名为 LumoDock_en.ts / LumoDock_en.qm，开机自启注册表值改为 LumoDock 并兼容迁移旧配置</li>
+          </ul>
+        </article>
+
+        <article class="log-entry">
+          <div class="log-head">
+            <span class="log-ver">1.2.1</span>
           </div>
 
           <p class="log-sub">搜索与列表</p>
@@ -679,7 +754,7 @@
 <!-- ================= 页脚 ================= -->
 <footer>
   <div class="container">
-    <div class="left">Copyright © 图绳 PicRope · 基于 Qt 6 重构</div>
+    <div class="left">Copyright © 灵坞 LumoDock · 基于 Qt 6 重构</div>
     <div class="links">
       <a href="index.html">首页</a>
       <a href="guide.html">文档</a>
@@ -689,7 +764,7 @@
   </div>
 </footer>
 
-<script src="site.js?v=1.2.1"></script>
-<script src="i18n.js?v=1.2.1"></script>
+<script src="site.js?v=2.0.0"></script>
+<script src="i18n.js?v=2.0.0"></script>
 </body>
 </html>

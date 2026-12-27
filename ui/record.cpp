@@ -8,6 +8,7 @@
 #include <QAbstractButton>
 #include <QCursor>
 #include <QEvent>
+#include <QFont>
 #include <QFontMetrics>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -189,8 +190,8 @@ private:
 // =====================================================================
 //  RecordOverlay — 选择录制区域
 // =====================================================================
-RecordOverlay::RecordOverlay(StateStore *store, QWidget *parent)
-    : QWidget(parent)
+RecordOverlay::RecordOverlay(StateStore *store, Mode mode, QWidget *parent)
+    : QWidget(parent), mode_(mode)
 {
     store_ = store;
     setWindowFlags(Qt::Window | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
@@ -199,7 +200,7 @@ RecordOverlay::RecordOverlay(StateStore *store, QWidget *parent)
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setCursor(Qt::CrossCursor);
-    setWindowTitle(tr("录屏"));
+    setWindowTitle(mode_ == Gif ? tr("GIF 录制") : tr("录屏"));
 
     captureScreens();
     setGeometry(virtualGeometry_);
@@ -390,39 +391,80 @@ void RecordOverlay::buildBar()
         "QPushButton:hover{background:rgba(255,255,255,0.20);}"
         "QPushButton#primary{background:#E5484D;color:#FFFFFF;font-weight:600;}"
         "QPushButton#primary:hover{background:#D93B40;}"
+        "QPushButton#stepBtn{padding:0;font-size:15px;font-weight:600;}"
+        "QLabel#delayValue{color:#FFFFFF;font-weight:600;}"
         "QPushButton:disabled{background:rgba(255,255,255,0.06);color:#7C8798;}"));
 
     auto *layout = new QHBoxLayout(bar_);
     layout->setContentsMargins(14, 8, 10, 8);
     layout->setSpacing(8);
 
-    sizeLabel_ = new QLabel(tr("拖拽选择区域，或直接选择窗口"), bar_);
-    layout->addWidget(sizeLabel_);
+    // 左侧不再显示文字描述与尺寸：选区尺寸改到选区上方提示条里显示
     layout->addStretch(1);
 
-    // 声音开关：系统声音（扬声器回环）与麦克风，直接在选区工具栏上切换
-    auto *speakerToggle = new AudioToggle(AudioToggle::Speaker, bar_);    speakerToggle->setToolTip(tr("系统声音"));
-    auto *micToggle = new AudioToggle(AudioToggle::Microphone, bar_);
-    const bool hasMic = !inputDevices().isEmpty();
-    micToggle->setToolTip(hasMic ? tr("麦克风") : tr("没有检测到麦克风"));
-    micToggle->setEnabled(hasMic);
-    if (store_) {
-        speakerToggle->setChecked(store_->state.recordSystemAudio);
-        micToggle->setChecked(hasMic && store_->state.recordMicEnabled);
+    // 声音开关：系统声音（扬声器回环）与麦克风，直接在选区工具栏上切换；GIF 没有声音，不显示
+    if (mode_ == Video) {
+        auto *speakerToggle = new AudioToggle(AudioToggle::Speaker, bar_);    speakerToggle->setToolTip(tr("系统声音"));
+        auto *micToggle = new AudioToggle(AudioToggle::Microphone, bar_);
+        const bool hasMic = !inputDevices().isEmpty();
+        micToggle->setToolTip(hasMic ? tr("麦克风") : tr("没有检测到麦克风"));
+        micToggle->setEnabled(hasMic);
+        if (store_) {
+            speakerToggle->setChecked(store_->state.recordSystemAudio);
+            micToggle->setChecked(hasMic && store_->state.recordMicEnabled);
+        }
+        layout->addWidget(speakerToggle);
+        layout->addWidget(micToggle);
+        layout->addSpacing(2);
+        connect(speakerToggle, &QAbstractButton::toggled, this, [this](bool on){
+            if (!store_) return;
+            store_->state.recordSystemAudio = on;
+            store_->save();
+        });
+        connect(micToggle, &QAbstractButton::toggled, this, [this](bool on){
+            if (!store_) return;
+            store_->state.recordMicEnabled = on;
+            store_->save();
+        });
     }
-    layout->addWidget(speakerToggle);
-    layout->addWidget(micToggle);
-    layout->addSpacing(2);
-    connect(speakerToggle, &QAbstractButton::toggled, this, [this](bool on){
-        if (!store_) return;
-        store_->state.recordSystemAudio = on;
-        store_->save();
-    });
-    connect(micToggle, &QAbstractButton::toggled, this, [this](bool on){
-        if (!store_) return;
-        store_->state.recordMicEnabled = on;
-        store_->save();
-    });
+
+    // 延时录制：0~10 秒，开始录制前在屏幕中央显示大数字倒数
+    {
+        const int delaySec = qBound(0, store_ ? store_->state.recordDelaySec : 3, 10);
+        auto *delayLabel = new QLabel(tr("延时录制"), bar_);
+        delayLabel->setToolTip(tr("开始录制前在屏幕中央显示倒数，0 表示立即开始"));
+        auto *delayMinus = new QPushButton(QStringLiteral("−"), bar_);
+        auto *delayPlus = new QPushButton(QStringLiteral("+"), bar_);
+        delayMinus->setObjectName(QStringLiteral("stepBtn"));
+        delayPlus->setObjectName(QStringLiteral("stepBtn"));
+        delayMinus->setFixedSize(26, 26);
+        delayPlus->setFixedSize(26, 26);
+        delayMinus->setFocusPolicy(Qt::NoFocus);
+        delayPlus->setFocusPolicy(Qt::NoFocus);
+        delayMinus->setCursor(Qt::PointingHandCursor);
+        delayPlus->setCursor(Qt::PointingHandCursor);
+        delayValueLabel_ = new QLabel(QStringLiteral("%1s").arg(delaySec), bar_);
+        delayValueLabel_->setObjectName(QStringLiteral("delayValue"));
+        delayValueLabel_->setFixedWidth(34);
+        delayValueLabel_->setAlignment(Qt::AlignCenter);
+        layout->addWidget(delayLabel);
+        layout->addWidget(delayMinus);
+        layout->addWidget(delayValueLabel_);
+        layout->addWidget(delayPlus);
+        layout->addSpacing(2);
+        auto stepDelay = [this](int delta){
+            if (!store_) return;
+            const int cur = qBound(0, store_->state.recordDelaySec, 10);
+            const int next = qBound(0, cur + delta, 10);
+            if (next == cur) return;
+            store_->state.recordDelaySec = next;
+            store_->save();
+            if (delayValueLabel_) delayValueLabel_->setText(QStringLiteral("%1s").arg(next));
+            emit recordDelayChanged(next);
+        };
+        connect(delayMinus, &QPushButton::clicked, this, [stepDelay]{ stepDelay(-1); });
+        connect(delayPlus, &QPushButton::clicked, this, [stepDelay]{ stepDelay(1); });
+    }
 
     auto *fullButton = new QPushButton(tr("全屏录制"), bar_);
     auto *startButton = new QPushButton(tr("开始录制"), bar_);
@@ -456,6 +498,12 @@ void RecordOverlay::buildBar()
     updateBarGeometry();
 }
 
+void RecordOverlay::setDelaySeconds(int seconds)
+{
+    if (delayValueLabel_)
+        delayValueLabel_->setText(QStringLiteral("%1s").arg(qBound(0, seconds, 10)));
+}
+
 void RecordOverlay::updateBarGeometry()
 {
     bar_->adjustSize();
@@ -475,14 +523,6 @@ void RecordOverlay::updateBarGeometry()
 void RecordOverlay::updateBarState()
 {
     if (startButton_) startButton_->setEnabled(hasSelection());
-    if (!sizeLabel_) return;
-    if (hasSelection()) {
-        sizeLabel_->setText(tr("%1 × %2")
-            .arg(qRound(selection_.width() * pixelScaleX_))
-            .arg(qRound(selection_.height() * pixelScaleY_)));
-    } else {
-        sizeLabel_->setText(tr("拖拽选择区域，或直接选择窗口"));
-    }
 }
 
 bool RecordOverlay::hasSelection() const
@@ -580,15 +620,19 @@ void RecordOverlay::paintEvent(QPaintEvent *)
                 p.drawRect(QRectF(handleRect(i)).adjusted(1, 1, -1, -1));
         }
 
-        // 左上角提示：拖动可以移动，Enter / 双击开始录制
+        // 左上角提示：拖动可以移动，Enter / 双击开始录制；尺寸紧跟在提示文字后面
         QFont font = p.font();
         font.setPixelSize(12);
         p.setFont(font);
         const QString tip = autoWindow_
             ? tr("点击选中该窗口 · 拖动可自定义区域")
             : tr("拖动移动 · 拖动边角调整 · 双击 / Enter 开始录制");
+        const QString sizeText = tr("%1 × %2")
+            .arg(qRound(selection_.width() * pixelScaleX_))
+            .arg(qRound(selection_.height() * pixelScaleY_));
+        const QString text = tip + QStringLiteral(" · ") + sizeText;
         const QFontMetricsF metrics(font);
-        const QRectF label(0, 0, metrics.horizontalAdvance(tip) + 18, 24);
+        const QRectF label(0, 0, metrics.horizontalAdvance(text) + 18, 24);
         qreal x = qBound(4.0, qreal(selection_.left()), qMax(4.0, width() - label.width() - 4));
         qreal y = selection_.top() - label.height() - 7;
         if (y < 4) y = selection_.top() + 7;
@@ -596,7 +640,7 @@ void RecordOverlay::paintEvent(QPaintEvent *)
         p.setBrush(QColor(16, 24, 39, 215));
         p.drawRoundedRect(label.translated(x, y), 5, 5);
         p.setPen(Qt::white);
-        p.drawText(label.translated(x, y), Qt::AlignCenter, tip);
+        p.drawText(label.translated(x, y), Qt::AlignCenter, text);
     } else {
         const QString hint = tr("移动鼠标识别窗口 · 拖拽选择录制区域 · Esc 取消");
         QFont font = p.font();
@@ -805,6 +849,91 @@ void RecordOverlay::leaveEvent(QEvent *)
 void RecordOverlay::resizeEvent(QResizeEvent *)
 {
     updateBarGeometry();
+}
+
+// =====================================================================
+//  RecordCountdown — 开始录制前屏幕中央的大数字倒数
+// =====================================================================
+RecordCountdown::RecordCountdown(int seconds, const QRect &screenGeometry, QWidget *parent)
+    : QWidget(parent), total_(qBound(1, seconds, 10)), remaining_(total_)
+{
+    // 透明且不接收输入：倒数期间鼠标、键盘仍可操作下面的窗口，不抢焦点
+    setWindowFlags(Qt::Window | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint
+                   | Qt::Tool | Qt::WindowTransparentForInput);
+    setAttribute(Qt::WA_TranslucentBackground);
+    setAttribute(Qt::WA_NoSystemBackground);
+    setAttribute(Qt::WA_ShowWithoutActivating);
+    setAttribute(Qt::WA_TransparentForMouseEvents);
+    setGeometry(screenGeometry);
+    setWindowTitle(tr("延时录制"));
+    clock_.start();
+    timer_ = new QTimer(this);
+    timer_->setInterval(40);
+    connect(timer_, &QTimer::timeout, this, &RecordCountdown::tick);
+    timer_->start();
+}
+
+void RecordCountdown::cancel()
+{
+    if (timer_) timer_->stop();
+    hide();
+    emit cancelled();
+}
+
+void RecordCountdown::tick()
+{
+    // 键盘焦点可能被其它窗口抢走，这里直接轮询 Esc，保证随时可以取消
+    if (Win32::asyncKeyDown(VK_ESCAPE)) {
+        cancel();
+        return;
+    }
+    const int left = total_ - int(clock_.elapsed() / 1000);
+    if (left <= 0) {
+        if (timer_) timer_->stop();
+        remaining_ = 0;
+        hide();
+        emit finished();
+        return;
+    }
+    if (left != remaining_) {
+        remaining_ = left;
+        update();
+    }
+}
+
+void RecordCountdown::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHint(QPainter::TextAntialiasing);
+    const QPointF c(width() / 2.0, height() / 2.0);
+    const qreal side = qMin(width(), height());
+    const qreal radius = side * 0.17;
+
+    // 半透明深色圆底：亮色与暗色画面上都能看清
+    p.setPen(QPen(QColor(255, 255, 255, 46), qMax<qreal>(1.5, side * 0.002)));
+    p.setBrush(QColor(15, 22, 34, 168));
+    p.drawEllipse(c, radius, radius);
+
+    // 很大的倒计时数字
+    QFont numFont = font();
+    numFont.setBold(true);
+    numFont.setPixelSize(qMax(48, qRound(side * 0.2)));
+    p.setFont(numFont);
+    const QString text = QString::number(remaining_);
+    const QRectF textRect(c.x() - radius, c.y() - radius, radius * 2, radius * 2);
+    p.setPen(QColor(0, 0, 0, 90));
+    p.drawText(textRect.translated(0, qMax<qreal>(2.0, side * 0.004)), Qt::AlignCenter, text);
+    p.setPen(QColor(255, 255, 255, 250));
+    p.drawText(textRect, Qt::AlignCenter, text);
+
+    // 底部取消提示
+    QFont hintFont = font();
+    hintFont.setPixelSize(qMax(13, qRound(side * 0.016)));
+    p.setFont(hintFont);
+    p.setPen(QColor(255, 255, 255, 190));
+    p.drawText(QRectF(0, c.y() + radius + side * 0.02, width(), side * 0.05),
+               Qt::AlignHCenter | Qt::AlignTop, tr("按 Esc 取消"));
 }
 
 // =====================================================================

@@ -182,6 +182,7 @@ QJsonObject toJson(const SavedState &s)
     o["CaptureHotkey"] = s.captureHotkey;
     o["RecordHotkey"] = s.recordHotkey;
     o["PickerHotkey"] = s.pickerHotkey;
+    o["GifHotkey"] = s.gifHotkey;
     o["RecordFps"] = s.recordFps;
     o["RecordQuality"] = s.recordQuality;
     o["RecordCursor"] = s.recordCursor;
@@ -189,6 +190,8 @@ QJsonObject toJson(const SavedState &s)
     o["RecordMicEnabled"] = s.recordMicEnabled;
     o["RecordMicDeviceId"] = s.recordMicDeviceId;
     o["RecordFolder"] = s.recordFolder;
+    o["RecordDelaySec"] = s.recordDelaySec;
+    o["ReplayEnabled"] = s.replayEnabled;
     o["OcrLanguage"] = s.ocrLanguage;
     o["TranslateProvider"] = s.translateProvider;
     o["TranslateAppId"] = s.translateAppId;
@@ -210,7 +213,9 @@ QJsonObject toJson(const SavedState &s)
     o["RopeShowSettings"] = s.ropeShowSettings;
     o["RopeShowCapture"] = s.ropeShowCapture;
     o["RopeShowRecord"] = s.ropeShowRecord;
+    o["RopeShowGif"] = s.ropeShowGif;
     o["RopeShowColorPicker"] = s.ropeShowColorPicker;
+    o["RopeShowReplay"] = s.ropeShowReplay;
 
     QJsonArray imgs;
     for (const QString &p : s.images) imgs.append(p);
@@ -299,6 +304,7 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.captureHotkey = o["CaptureHotkey"].toString(QStringLiteral("Ctrl+Alt+S"));
     s.recordHotkey = o["RecordHotkey"].toString(QStringLiteral("Ctrl+Alt+R"));
     s.pickerHotkey = o["PickerHotkey"].toString(QStringLiteral("Ctrl+Alt+1"));
+    s.gifHotkey = o["GifHotkey"].toString(QStringLiteral("Ctrl+Alt+2"));
     s.recordFps = 30;
     {
         const int fps = o["RecordFps"].toInt(30);
@@ -315,6 +321,8 @@ bool fromJson(const QJsonObject &o, SavedState &s)
         s.recordMicDeviceId = QStringLiteral("default");
     }
     s.recordFolder = o["RecordFolder"].toString();
+    s.recordDelaySec = qBound(0, o["RecordDelaySec"].toInt(3), 10);
+    s.replayEnabled = o["ReplayEnabled"].toBool(false);
     s.ocrLanguage = qBound(0, o["OcrLanguage"].toInt(0), 2);
     s.translateProvider = o["TranslateProvider"].toString(QStringLiteral("baidu"));
     // 旧版其余选项是占位项，升级后迁移到实际接入的 DeepL。
@@ -351,7 +359,9 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.ropeShowSettings = legacyQuickMenu ? true : o["RopeShowSettings"].toBool(true);
     s.ropeShowCapture = legacyQuickMenu ? true : o["RopeShowCapture"].toBool(true);
     s.ropeShowRecord = legacyQuickMenu ? true : o["RopeShowRecord"].toBool(true);
+    s.ropeShowGif = legacyQuickMenu ? true : o["RopeShowGif"].toBool(true);
     s.ropeShowColorPicker = legacyQuickMenu ? true : o["RopeShowColorPicker"].toBool(true);
+    s.ropeShowReplay = legacyQuickMenu ? true : o["RopeShowReplay"].toBool(true);
 
     s.images.clear();
     for (const QJsonValue &v : o["Images"].toArray()) s.images.append(v.toString());

@@ -68,7 +68,10 @@ signals:
     void toggleHotkeyChanged(const QString &seq);  // 显示/收起挂绳的全局热键
     void captureHotkeyChanged(const QString &seq); // 区域截图的全局热键
     void recordHotkeyChanged(const QString &seq);  // 录屏的全局热键
+    void recordDelayChanged(int seconds);          // 延时录制（秒，0~10）
+    void replayEnabledChanged(bool on);            // 回溯录制开关（后台缓冲）
     void pickerHotkeyChanged(const QString &seq);  // 取色器的全局热键
+    void gifHotkeyChanged(const QString &seq);     // GIF 录制的全局热键
     void cleanupRequested();                       // 自动清理：用户确认立即按上限裁剪
     void clearImagesRequested();                   // 清空挂绳与图片篮子的全部图片
     void clearTextsRequested();                    // 清空全部文字笔记
@@ -91,6 +94,12 @@ private:
     void buildTextTools(QVBoxLayout *root);   // 文字识别与翻译
     void applyHotkeyPlaceholder(QKeySequenceEdit *edit); // 为指定编辑器显示独立的居中等待提示
     void applyLimitChange(int kind);   // 0 图片 / 1 文字 / 2 录屏 / 3 取色记录
+    void applyRecordDelayEdit();       // 延时录制输入框提交（校验 0~10 秒，超出弹窗）
+    void applyRecordDelay(int seconds); // 延时录制 +/- 步进（限制在 0~10 秒）
+    int  currentUsageMode() const;      // 使用模式：bit0 挂绳 / bit1 快捷菜单 / bit2 启动菜单
+    QString usageModeText(int mode) const;   // 使用模式显示文案
+    void applyUsageMode(int mode);      // 应用使用模式：打开 / 关闭对应的可弹出界面
+    void refreshUsageModeButton();      // 按当前状态刷新使用模式下拉按钮文案
     void updateShelfDependentRows();      // 挂绳关闭时禁用依赖项（自动上绳 / 悬停预览）
     void buildAppearance(QVBoxLayout *root);
     void applyAccentColor(const QColor &color);    // 主题色：保存、同步行内面板并通知全局刷新
@@ -121,7 +130,7 @@ private:
     QStackedWidget *pages_ = nullptr;         // 各设置分区的独立页面
     QButtonGroup *navGroup_ = nullptr;       // 左侧分区导航按钮
     int standardRowHeight_ = 0;              // 各设置页共用的自然平铺选项行高
-    QButtonGroup *themeGroup_ = nullptr;
+    QPushButton *styleButton_ = nullptr; // 外观 · 挂绳样式下拉按钮
     QCheckBox *shelfCheck_ = nullptr;    // 挂绳悬挂图片（总开关）
     QCheckBox *hoverCheck_ = nullptr;    // 鼠标指向图片时预览
     QCheckBox *edgeCheck_ = nullptr;
@@ -137,7 +146,9 @@ private:
     QCheckBox *ropeCollageCheck_ = nullptr;    // 细项：拼图
     QCheckBox *ropeCaptureCheck_ = nullptr;    // 细项：区域截图
     QCheckBox *ropeRecordCheck_ = nullptr;     // 细项：录屏
+    QCheckBox *ropeGifCheck_ = nullptr;        // 细项：GIF 录制
     QCheckBox *ropeColorPickerCheck_ = nullptr; // 细项：取色器
+    QCheckBox *ropeReplayCheck_ = nullptr;     // 细项：回溯录制
     QCheckBox *ropeSettingsCheck_ = nullptr;   // 细项：设置
     bool ropeMenuCustomSelected_ = false;       // 一级当前为「自定义」
     void updateRopeMenuGroupState();           // 按细项同步一级分段选择
@@ -155,6 +166,9 @@ private:
     QLineEdit *recordLimitEdit_ = nullptr; // 录屏胶卷上限
     QLineEdit *colorLimitEdit_ = nullptr; // 取色记录上限
     bool limitPrompting_ = false;        // 上限确认弹窗进行中，防止重复弹出
+    QLineEdit *recordDelayEdit_ = nullptr; // 延时录制（秒，0~10）
+    bool recordDelayPrompting_ = false;  // 延时录制越界弹窗进行中，防止重复弹出
+    QPushButton *usageModeButton_ = nullptr; // 通用 · 使用模式下拉按钮
     QButtonGroup *sizeGroup_ = nullptr;    // 卡片尺寸（分段选择）
     QButtonGroup *opacityGroup_ = nullptr; // 挂绳不透明度
     QButtonGroup *delayGroup_ = nullptr;   // 自动收起延迟
@@ -172,6 +186,10 @@ private:
     QKeySequenceEdit *pickerHotkeyEdit_ = nullptr;  // 取色器热键
     QLineEdit *pickerHotkeyLine_ = nullptr;         // 取色器热键编辑器内部的输入框
     QLabel *pickerHotkeyHint_ = nullptr;            // 取色器热键独立的提示层
+    QKeySequenceEdit *gifHotkeyEdit_ = nullptr;     // GIF 录制热键
+    QLineEdit *gifHotkeyLine_ = nullptr;            // GIF 录制热键编辑器内部的输入框
+    QLabel *gifHotkeyHint_ = nullptr;               // GIF 录制热键独立的提示层
+    QCheckBox *replayCheck_ = nullptr;              // 回溯录制开关
     QLabel *recordPathLabel_ = nullptr;             // 录像保存目录（二级设置行）
     QString recordPathFull_;                        // 未省略的完整路径
     QWidget *micDeviceBox_ = nullptr;               // 麦克风设备列表（二级设置）

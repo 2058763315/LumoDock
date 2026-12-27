@@ -3,6 +3,7 @@
 #include "screencapture.h"
 #include "audiocapture.h"
 #include "comptr.h"
+#include "gifencoder.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -12,12 +13,18 @@
 #include <mfreadwrite.h>
 #include <codecapi.h>
 
+#include <QBuffer>
+#include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
 #include <QPoint>
+#include <QPointer>
 #include <cstring>
+#include <deque>
+#include <memory>
 #include <vector>
 
 namespace {
@@ -624,4 +631,741 @@ bool Recorder::runInternal(qint64 *durationMs, QString *error)
 
     release();
     return ok;
+}
+
+// =====================================================================
+//  GifRecorder — GIF 录制（DXGI 桌面复制 + GIF89a 帧间差分编码）
+// =====================================================================
+GifRecorder::GifRecorder(const GifOptions &options, QObject *parent)
+    : QThread(parent), options_(options)
+{
+}
+
+GifRecorder::~GifRecorder()
+{
+    requestStop();
+    if (!wait(5000)) {
+        terminate();
+        wait();
+    }
+}
+
+void GifRecorder::requestStop()
+{
+    stopRequested_.storeRelease(1);
+}
+
+void GifRecorder::setPaused(bool paused)
+{
+    pauseRequested_.storeRelease(paused ? 1 : 0);
+}
+
+void GifRecorder::run()
+{
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+
+    qint64 duration = 0;
+    QString error;
+    const bool ok = runInternal(&duration, &error);
+    if (!ok) QFile::remove(options_.outputPath);
+
+    if (SUCCEEDED(com)) CoUninitialize();
+    emit finished(options_.outputPath, duration, ok ? QString() : error);
+}
+
+bool GifRecorder::runInternal(qint64 *durationMs, QString *error)
+{
+    DesktopDuplicator duplicator;
+    HDC screenDc = nullptr;
+    HDC memDc = nullptr;
+    HBITMAP dib = nullptr;
+    HGDIOBJ oldBitmap = nullptr;
+    uchar *canvas = nullptr;
+    GifEncoder encoder;
+    bool ok = false;
+    qint64 lastTs = -1;
+    CursorState lastCursor;
+
+    auto release = [&] {
+        if (memDc && oldBitmap) SelectObject(memDc, oldBitmap);
+        if (dib) DeleteObject(dib);
+        if (memDc) DeleteDC(memDc);
+        if (screenDc) ReleaseDC(nullptr, screenDc);
+        duplicator.close();
+    };
+
+    do {
+        QDir().mkpath(QFileInfo(options_.outputPath).absolutePath());
+        QFile::remove(options_.outputPath);
+
+        QString openError;
+        if (!duplicator.open(options_.screenName, options_.physicalRect, &openError)) {
+            *error = openError;
+            break;
+        }
+        const int width = duplicator.width();
+        const int height = duplicator.height();
+        if (width <= 0 || height <= 0) {
+            *error = QStringLiteral("无法获取录制区域画面");
+            break;
+        }
+
+        const int maxSide = qBound(160, options_.maxSide, 4096);
+        const qreal scale = qMin<qreal>(1.0, qreal(maxSide) / qMax(width, height));
+        const int outW = qMax(1, qRound(width * scale));
+        const int outH = qMax(1, qRound(height * scale));
+        if (!encoder.begin(outW, outH)) {
+            *error = QStringLiteral("无法初始化 GIF 编码器");
+            break;
+        }
+
+        // 画布：自上而下的 32 位 DIB，既用于叠光标，也作为编码输入
+        screenDc = GetDC(nullptr);
+        memDc = CreateCompatibleDC(screenDc);
+        BITMAPINFO bmi{};
+        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bmi.bmiHeader.biWidth = width;
+        bmi.bmiHeader.biHeight = -height;
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+        dib = CreateDIBSection(screenDc, &bmi, DIB_RGB_COLORS,
+                               reinterpret_cast<void **>(&canvas), nullptr, 0);
+        if (!dib || !canvas) {
+            *error = QStringLiteral("无法创建画面缓冲");
+            break;
+        }
+        oldBitmap = SelectObject(memDc, dib);
+        std::memset(canvas, 0, size_t(width) * size_t(height) * 4);
+
+        emit started();
+
+        QElapsedTimer clock;
+        clock.start();
+        const int fps = qBound(2, options_.fps, 30);
+        const int frameMs = qMax(1, 1000 / fps);
+        qint64 pausedTotal = 0;
+        qint64 pauseStart = -1;
+        qint64 lastEmitAt = -frameMs;
+        qint64 lastEmitMs = 0;
+        bool emittedAny = false;
+        qint64 firstGrabAt = -1;
+        int failures = 0;
+        std::vector<uchar> scaled;
+
+        while (stopRequested_.loadAcquire() == 0) {
+            if (pauseRequested_.loadAcquire() != 0) {
+                if (pauseStart < 0) pauseStart = clock.elapsed();
+                // 暂停时继续取帧并立即释放，否则桌面复制会停止投递新帧
+                if (duplicator.grab(50, nullptr, nullptr, nullptr)
+                        == DesktopDuplicator::AccessLost) {
+                    duplicator.close();
+                    duplicator.open(options_.screenName, options_.physicalRect, nullptr);
+                }
+                continue;
+            }
+            if (pauseStart >= 0) {
+                pausedTotal += clock.elapsed() - pauseStart;
+                pauseStart = -1;
+                lastEmitAt = clock.elapsed() - pausedTotal - frameMs;
+                if (emittedAny) lastEmitMs = clock.elapsed() - pausedTotal;
+            }
+
+            qint64 now = clock.elapsed() - pausedTotal;
+            if (now - lastEmitAt < frameMs * 9 / 10) {
+                QThread::msleep(4);
+                continue;
+            }
+
+            const int timeout = lastTs < 0 ? 200 : frameMs;
+            bool changed = false;
+            QString grabError;
+            const DesktopDuplicator::Result result =
+                duplicator.grab(timeout, canvas, &changed, &grabError);
+            if (result == DesktopDuplicator::Timeout) {
+                // 首帧空白被丢弃后若桌面长时间没有新帧，超时后仍用当前画布兜底，
+                // 避免静态画面一直等不到首帧
+                if (!emittedAny && firstGrabAt >= 0
+                    && clock.elapsed() - pausedTotal - firstGrabAt >= 600) {
+                    now = clock.elapsed() - pausedTotal;
+                } else {
+                    continue;
+                }
+            } else if (result == DesktopDuplicator::AccessLost) {
+                duplicator.close();
+                if (!duplicator.open(options_.screenName, options_.physicalRect,
+                                     &grabError)) {
+                    if (++failures > 3) {
+                        *error = grabError;
+                        break;
+                    }
+                    QThread::msleep(120);
+                }
+                continue;
+            } else if (result == DesktopDuplicator::Error) {
+                if (++failures > 5) {
+                    *error = grabError;
+                    break;
+                }
+                QThread::msleep(80);
+                continue;
+            }
+            failures = 0;
+
+            now = clock.elapsed() - pausedTotal;
+            const CursorState cursor = options_.drawCursor ? queryCursor() : CursorState{};
+            const bool cursorMoved = options_.drawCursor && (cursor != lastCursor);
+            if (!emittedAny) {
+                // 桌面复制刚初始化时拿到的第一帧常是空白黑帧（桌面还没真正刷新），
+                // 直接编码会导致 GIF 首帧与图片篮子缩略图全黑：先丢弃，等有真实画面再取首帧
+                bool blank = true;
+                const size_t pixelCount = size_t(width) * size_t(height);
+                for (size_t i = 0; i < pixelCount; ++i) {
+                    const uchar *px = canvas + i * 4;
+                    if (px[0] | px[1] | px[2]) { blank = false; break; }
+                }
+                if (blank) {
+                    if (firstGrabAt < 0) firstGrabAt = now;
+                    if (now - firstGrabAt < 600) {
+                        lastCursor = cursor;   // 丢弃空白帧，等桌面刷新后的真实画面
+                        continue;
+                    }
+                }
+            } else if (!changed && !cursorMoved) {
+                continue;
+            }
+
+            if (emittedAny && now - lastEmitAt < frameMs * 9 / 10) continue;
+
+            if (options_.drawCursor && cursor.visible)
+                drawCursor(memDc, duplicator.captureRect(), cursor);
+            lastCursor = cursor;
+
+            const uchar *pixels = canvas;
+            if (outW != width || outH != height) {
+                QImage img(canvas, width, height, width * 4, QImage::Format_RGB32);
+                const QImage small = img.scaled(outW, outH, Qt::IgnoreAspectRatio,
+                                                Qt::SmoothTransformation)
+                                         .convertToFormat(QImage::Format_RGB32);
+                scaled.resize(size_t(outW) * size_t(outH) * 4);
+                std::memcpy(scaled.data(), small.constBits(), scaled.size());
+                pixels = scaled.data();
+            }
+
+            // 上一帧停留时间 = 本次新帧与上一帧的时间差（1/100 秒）
+            const int delayCs = emittedAny
+                ? qBound(1, int(qRound(double(now - lastEmitMs) / 10.0)), 65535) : 0;
+            if (encoder.addFrame(pixels, delayCs)) {
+                lastEmitMs = now;
+                lastEmitAt = now;
+                emittedAny = true;
+                lastTs = now;
+            } else {
+                lastEmitAt = now;   // 仅极小幅噪点变化：不新增帧，但按帧率节流避免空转
+            }
+        }
+
+        if (!emittedAny) {
+            if (error->isEmpty()) *error = QStringLiteral("没有采集到画面");
+            break;
+        }
+        const qint64 endMs = (pauseStart >= 0) ? (pauseStart - pausedTotal)
+                                               : (clock.elapsed() - pausedTotal);
+        const int lastDelayCs = qBound(1, int(qRound(double(endMs - lastEmitMs) / 10.0)), 65535);
+        if (!encoder.finish(options_.outputPath, lastDelayCs, error)) break;
+        *durationMs = endMs;
+        ok = true;
+    } while (false);
+
+    release();
+    return ok;
+}
+
+// =====================================================================
+//  ReplayBuffer — 回溯录制（后台缓冲最近 N 秒，保存时再编码 MP4）
+// =====================================================================
+namespace {
+
+constexpr int kReplayMaxSide = 1920;   // 回溯画面最大边，限制内存与压缩开销
+constexpr int kReplayJpegQuality = 75;
+
+struct ReplayFrame {
+    qint64 tsMs = 0;
+    QByteArray jpeg;
+    QSize size;
+};
+
+struct ReplayAudioBlock {
+    qint64 startMs = 0;
+    QByteArray pcm;   // 16 bit 立体声 48 kHz
+};
+
+struct ReplaySnapshot {
+    QString path;
+    std::vector<ReplayFrame> frames;
+    std::vector<ReplayAudioBlock> audio;
+    qint64 clipStartMs = 0;
+    qint64 endMs = 0;
+    int width = 0;
+    int height = 0;
+    int fps = 12;
+    int quality = 1;
+};
+
+bool encodeReplaySnapshot(const ReplaySnapshot &snap, qint64 *durationMs, QString *error)
+{
+    bool mfStarted = false;
+    bool ok = false;
+    Encoder encoder;
+    do {
+        if (snap.frames.empty() || snap.width <= 0 || snap.height <= 0) {
+            *error = QCoreApplication::translate("ReplayBuffer", "回溯缓冲尚未采集到画面");
+            break;
+        }
+        if (FAILED(MFStartup(MF_VERSION, MFSTARTUP_FULL))) {
+            *error = QCoreApplication::translate("ReplayBuffer", "无法初始化系统编码器");
+            break;
+        }
+        mfStarted = true;
+        QDir().mkpath(QFileInfo(snap.path).absolutePath());
+        QFile::remove(snap.path);
+
+        const int fps = qBound(5, snap.fps, 30);
+        const double bpp = snap.quality <= 0 ? 0.055
+                         : snap.quality >= 2 ? 0.14 : 0.09;
+        const int bitrate = int(qBound(1500000.0,
+                                       double(snap.width) * snap.height * fps * bpp,
+                                       40000000.0));
+        if (!encoder.open(snap.path, snap.width, snap.height, fps, bitrate,
+                          !snap.audio.empty(), error))
+            break;
+
+        const qint64 frameDur = qint64(qMax(1, 1000 / fps)) * 10000;
+        bool writeOk = true;
+        for (size_t i = 0; i < snap.frames.size(); ++i) {
+            QImage img;
+            if (!img.loadFromData(snap.frames[i].jpeg, "JPG")) {
+                *error = QCoreApplication::translate("ReplayBuffer", "回溯画面解码失败");
+                writeOk = false;
+                break;
+            }
+            img = img.convertToFormat(QImage::Format_RGB32);
+            if (img.width() != snap.width || img.height() != snap.height)
+                img = img.scaled(snap.width, snap.height, Qt::IgnoreAspectRatio,
+                                 Qt::SmoothTransformation);
+            const qint64 ts = qMax<qint64>(0, snap.frames[i].tsMs - snap.clipStartMs) * 10000;
+            qint64 dur = frameDur;
+            if (i + 1 < snap.frames.size())
+                dur = qMax<qint64>(10000, (snap.frames[i + 1].tsMs - snap.frames[i].tsMs) * 10000);
+            else
+                dur = qMax<qint64>(frameDur, (snap.endMs - snap.frames[i].tsMs) * 10000);
+            if (!encoder.write(img.constBits(), ts, dur, error)) {
+                writeOk = false;
+                break;
+            }
+        }
+        if (!writeOk) break;
+
+        const bool audioOk = !snap.audio.empty() && encoder.hasAudio();
+        for (const ReplayAudioBlock &block : snap.audio) {
+            if (!audioOk) break;
+            const int totalFrames = int(block.pcm.size() / 4);
+            int skipFrames = 0;
+            if (block.startMs < snap.clipStartMs)
+                skipFrames = int((snap.clipStartMs - block.startMs) * kAudioRate / 1000);
+            skipFrames = qBound(0, skipFrames, totalFrames);
+            const int useFrames = totalFrames - skipFrames;
+            if (useFrames <= 0) continue;
+            const qint16 *src = reinterpret_cast<const qint16 *>(block.pcm.constData())
+                + size_t(skipFrames) * 2;
+            const qint64 ts = qMax<qint64>(0, block.startMs
+                + qint64(skipFrames) * 1000 / kAudioRate - snap.clipStartMs) * 10000;
+            const qint64 dur = qint64(useFrames) * 10000000 / kAudioRate;
+            if (!encoder.writeAudio(src, useFrames, ts, dur, error)) {
+                if (error->isEmpty())
+                    *error = QCoreApplication::translate("ReplayBuffer", "写入回溯音频失败");
+                writeOk = false;
+                break;
+            }
+        }
+        if (!writeOk) {
+            if (error->isEmpty())
+                *error = QCoreApplication::translate("ReplayBuffer", "写入回溯视频失败");
+            break;
+        }
+
+        encoder.close();
+        *durationMs = qMax<qint64>(0, snap.endMs - snap.clipStartMs);
+        ok = true;
+    } while (false);
+
+    if (!ok) {
+        encoder.close();
+        QFile::remove(snap.path);
+    }
+    if (mfStarted) MFShutdown();
+    return ok;
+}
+
+} // namespace
+
+ReplayBuffer::ReplayBuffer(const ReplayOptions &options, QObject *parent)
+    : QThread(parent), options_(options)
+{
+}
+
+ReplayBuffer::~ReplayBuffer()
+{
+    requestStop();
+    if (!wait(5000)) {
+        terminate();
+        wait();
+    }
+}
+
+void ReplayBuffer::requestStop()
+{
+    stopRequested_.storeRelease(1);
+}
+
+void ReplayBuffer::requestSave(const QString &outputPath, int seconds)
+{
+    QMutexLocker locker(&saveMutex_);
+    savePath_ = outputPath;
+    saveSeconds_ = qBound(1, seconds, 60);
+    saveRequested_.storeRelease(1);
+}
+
+void ReplayBuffer::run()
+{
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+
+    DesktopDuplicator duplicator;
+    AudioCapture *systemCapture = nullptr;
+    AudioCapture *micCapture = nullptr;
+    HDC screenDc = nullptr;
+    HDC memDc = nullptr;
+    HBITMAP dib = nullptr;
+    HGDIOBJ oldBitmap = nullptr;
+    uchar *canvas = nullptr;
+    std::deque<ReplayFrame> frames;
+    std::deque<ReplayAudioBlock> audioBlocks;
+    const QPointer<ReplayBuffer> self(this);
+
+    auto cleanup = [&]{
+        if (systemCapture) {
+            systemCapture->requestStop();
+            systemCapture->wait(2000);
+            delete systemCapture;
+            systemCapture = nullptr;
+        }
+        if (micCapture) {
+            micCapture->requestStop();
+            micCapture->wait(2000);
+            delete micCapture;
+            micCapture = nullptr;
+        }
+        if (memDc && oldBitmap) SelectObject(memDc, oldBitmap);
+        if (dib) DeleteObject(dib);
+        if (memDc) DeleteDC(memDc);
+        if (screenDc) ReleaseDC(nullptr, screenDc);
+        duplicator.close();
+    };
+
+    auto spawnSave = [&](const std::shared_ptr<ReplaySnapshot> &snap){
+        QThread *worker = QThread::create([self, snap]{
+            const HRESULT wcom = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            qint64 durationMs = 0;
+            QString error;
+            const bool ok = encodeReplaySnapshot(*snap, &durationMs, &error);
+            if (SUCCEEDED(wcom)) CoUninitialize();
+            QObject *ctx = QCoreApplication::instance();
+            if (ctx) {
+                QMetaObject::invokeMethod(ctx, [self, snap, durationMs, ok, error]{
+                    if (self)
+                        emit self->saved(snap->path, durationMs, ok ? QString() : error);
+                }, Qt::QueuedConnection);
+            }
+        });
+        connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+        worker->start();
+    };
+
+    do {
+        QString openError;
+        if (!duplicator.open(options_.screenName, options_.physicalRect, &openError)) {
+            emit warning(openError);
+            break;
+        }
+        const int width = duplicator.width();
+        const int height = duplicator.height();
+        if (width <= 0 || height <= 0) {
+            emit warning(tr("无法获取屏幕画面"));
+            break;
+        }
+        const qreal scale = qMin<qreal>(1.0, qreal(kReplayMaxSide) / qMax(width, height));
+        const int outW = qMax(1, qRound(width * scale));
+        const int outH = qMax(1, qRound(height * scale));
+
+        if (options_.systemAudio) {
+            systemCapture = new AudioCapture(true);
+            systemCapture->start();
+        }
+        if (!options_.microphoneDeviceId.isEmpty()) {
+            micCapture = new AudioCapture(false,
+                options_.microphoneDeviceId == QLatin1String("default")
+                    ? QString() : options_.microphoneDeviceId);
+            micCapture->start();
+        }
+        if (systemCapture && !systemCapture->waitReady(900)) {
+            const QString message = systemCapture->errorText();
+            systemCapture->requestStop();
+            systemCapture->wait(1000);
+            delete systemCapture;
+            systemCapture = nullptr;
+            emit warning(message);
+        }
+        if (micCapture && !micCapture->waitReady(900)) {
+            const QString message = micCapture->errorText();
+            micCapture->requestStop();
+            micCapture->wait(1000);
+            delete micCapture;
+            micCapture = nullptr;
+            emit warning(message);
+        }
+        const bool audioActive = systemCapture || micCapture;
+
+        screenDc = GetDC(nullptr);
+        memDc = CreateCompatibleDC(screenDc);
+        BITMAPINFO bmi{};
+        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bmi.bmiHeader.biWidth = width;
+        bmi.bmiHeader.biHeight = -height;
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+        dib = CreateDIBSection(screenDc, &bmi, DIB_RGB_COLORS,
+                               reinterpret_cast<void **>(&canvas), nullptr, 0);
+        if (!dib || !canvas) {
+            emit warning(tr("无法创建回溯画面缓冲"));
+            break;
+        }
+        oldBitmap = SelectObject(memDc, dib);
+        std::memset(canvas, 0, size_t(width) * size_t(height) * 4);
+
+        emit started();
+
+        QElapsedTimer clock;
+        clock.start();
+        const int fps = qBound(5, options_.fps, 30);
+        const int frameMs = qMax(1, 1000 / fps);
+        // 内存中保留最长回溯时长（默认 60 秒，覆盖 1 分钟选项）再留一点余量
+        const qint64 keepMs = qint64(qBound(10, options_.seconds, 120)) * 1000 + 1500;
+        qint64 lastTs = -1;
+        qint64 lastFrameAt = -frameMs;
+        qint64 audioWritten = 0;
+        int failures = 0;
+        CursorState lastCursor;
+        std::vector<float> mixA(size_t(kAudioMaxCatchUp) * 2, 0.0f);
+        std::vector<float> mixB(size_t(kAudioMaxCatchUp) * 2, 0.0f);
+        std::vector<qint16> pcm(size_t(kAudioMaxCatchUp) * 2, 0);
+
+        auto discardAudio = [&]{
+            if (systemCapture)
+                while (systemCapture->read(mixA.data(), int(mixA.size())) > 0) {}
+            if (micCapture)
+                while (micCapture->read(mixB.data(), int(mixB.size())) > 0) {}
+        };
+        discardAudio();
+
+        auto pumpAudio = [&](qint64 now) {
+            if (!audioActive) return;
+            const qint64 expected = now * kAudioRate / 1000;
+            qint64 want = expected - audioWritten;
+            if (want < kAudioBlockFrames) return;
+            if (want > kAudioMaxCatchUp) want = kAudioMaxCatchUp;
+            const int wantSamples = int(want) * 2;
+            const int a = systemCapture ? systemCapture->read(mixA.data(), wantSamples) : 0;
+            const int b = micCapture ? micCapture->read(mixB.data(), wantSamples) : 0;
+            int n = qMax(a, b);
+            if (n < wantSamples && (int(want) - n / 2) > kAudioGapFrames) n = wantSamples;
+            n -= n % 2;
+            if (n <= 0) return;
+            for (int i = 0; i < n; ++i) {
+                float value = 0.0f;
+                if (i < a) value += mixA[size_t(i)];
+                if (i < b) value += mixB[size_t(i)];
+                value = qBound(-1.0f, value, 1.0f);
+                pcm[size_t(i)] = qint16(value * 32767.0f);
+            }
+            const int total = n / 2;
+            int offset = 0;
+            while (offset < total) {
+                const int chunk = qMin(kAudioBlockFrames, total - offset);
+                ReplayAudioBlock block;
+                block.startMs = audioWritten * 1000 / kAudioRate;
+                block.pcm = QByteArray(
+                    reinterpret_cast<const char *>(pcm.data() + size_t(offset) * 2),
+                    chunk * 4);
+                audioBlocks.push_back(std::move(block));
+                audioWritten += chunk;
+                offset += chunk;
+            }
+        };
+
+        // 按请求的时长截取缓冲快照并交给独立线程编码
+        auto spawnSnapshot = [&](const QString &path, int seconds, qint64 nowMs) {
+            const qint64 wantMs = qint64(qBound(1, seconds, 60)) * 1000;
+            const qint64 fromMs = nowMs - wantMs;
+            auto snap = std::make_shared<ReplaySnapshot>();
+            snap->path = path;
+            snap->endMs = nowMs;
+            snap->fps = fps;
+            snap->quality = options_.quality;
+            for (const ReplayFrame &f : frames) {
+                if (f.tsMs >= fromMs) snap->frames.push_back(f);
+            }
+            if (snap->frames.empty() && !frames.empty()) {
+                // 画面长时间静止时用最后一帧补满时长
+                ReplayFrame last = frames.back();
+                last.tsMs = fromMs;
+                snap->frames.push_back(last);
+            }
+            if (!snap->frames.empty()) {
+                snap->clipStartMs = snap->frames.front().tsMs;
+                snap->width = snap->frames.front().size.width();
+                snap->height = snap->frames.front().size.height();
+                for (const ReplayAudioBlock &b : audioBlocks) {
+                    const qint64 blockEnd = b.startMs
+                        + qint64(b.pcm.size() / 4) * 1000 / kAudioRate;
+                    if (blockEnd > snap->clipStartMs && b.startMs < nowMs)
+                        snap->audio.push_back(b);
+                }
+            }
+            spawnSave(snap);
+        };
+
+        QString pendingSavePath;
+        int pendingSaveSeconds = 0;
+
+        while (stopRequested_.loadAcquire() == 0) {
+            // 处理保存请求：取最近 N 秒的快照交给独立线程编码，缓冲继续采集
+            if (saveRequested_.loadAcquire() != 0) {
+                QString path;
+                int seconds = 10;
+                {
+                    QMutexLocker locker(&saveMutex_);
+                    path = savePath_;
+                    seconds = saveSeconds_;
+                    saveRequested_.storeRelease(0);
+                }
+                if (!path.isEmpty()) {
+                    if (frames.empty()) {
+                        // 缓冲刚启动还没采到第一帧：等下一帧到达后再保存
+                        pendingSavePath = path;
+                        pendingSaveSeconds = seconds;
+                    } else {
+                        spawnSnapshot(path, seconds, clock.elapsed());
+                    }
+                }
+            }
+
+            const qint64 now = clock.elapsed();
+            pumpAudio(now);
+
+            // 画面静止时也要持续裁剪过旧的音频块，避免缓冲无限增长
+            const qint64 audioCutoff = now - keepMs;
+            while (!audioBlocks.empty()) {
+                const ReplayAudioBlock &front = audioBlocks.front();
+                const qint64 blockEnd = front.startMs
+                    + qint64(front.pcm.size() / 4) * 1000 / kAudioRate;
+                if (blockEnd < audioCutoff) audioBlocks.pop_front();
+                else break;
+            }
+
+            // 帧率上限：还没到下一帧时间就先等待，不取帧；桌面复制会把期间的变化合并到下一次抓取
+            if (lastTs >= 0 && now - lastFrameAt < frameMs * 9 / 10) {
+                QThread::msleep(5);
+                continue;
+            }
+
+            const int timeout = lastTs < 0 ? 200 : frameMs;
+            bool changed = false;
+            QString grabError;
+            const DesktopDuplicator::Result result =
+                duplicator.grab(timeout, canvas, &changed, &grabError);
+            if (result == DesktopDuplicator::Timeout) continue;
+            if (result == DesktopDuplicator::AccessLost) {
+                duplicator.close();
+                if (!duplicator.open(options_.screenName, options_.physicalRect, &grabError)) {
+                    if (++failures > 3) {
+                        emit warning(grabError);
+                        break;
+                    }
+                    QThread::msleep(120);
+                }
+                // 分辨率变化或锁屏恢复：清空旧缓冲，避免尺寸不一致
+                frames.clear();
+                audioBlocks.clear();
+                lastTs = -1;
+                continue;
+            }
+            if (result == DesktopDuplicator::Error) {
+                if (++failures > 5) {
+                    emit warning(grabError);
+                    break;
+                }
+                QThread::msleep(80);
+                continue;
+            }
+            failures = 0;
+
+            const CursorState cursor = options_.drawCursor ? queryCursor() : CursorState{};
+            const bool cursorMoved = options_.drawCursor && (cursor != lastCursor);
+            if (!changed && !cursorMoved) continue;
+            const qint64 frameNow = clock.elapsed();
+
+            if (options_.drawCursor && cursor.visible)
+                drawCursor(memDc, duplicator.captureRect(), cursor);
+            lastCursor = cursor;
+
+            QImage frame(canvas, width, height, width * 4, QImage::Format_RGB32);
+            if (scale < 1.0)
+                frame = frame.scaled(outW, outH, Qt::IgnoreAspectRatio,
+                                     Qt::SmoothTransformation);
+            else
+                frame = frame.copy();
+            QByteArray jpeg;
+            {
+                QBuffer buffer(&jpeg);
+                buffer.open(QIODevice::WriteOnly);
+                if (!frame.save(&buffer, "JPG", kReplayJpegQuality)) continue;
+            }
+            ReplayFrame rf;
+            rf.tsMs = frameNow;
+            rf.size = QSize(outW, outH);
+            rf.jpeg = std::move(jpeg);
+            frames.push_back(std::move(rf));
+            lastTs = frameNow;
+            lastFrameAt = frameNow;
+
+            const qint64 cutoff = frameNow - keepMs;
+            while (!frames.empty() && frames.front().tsMs < cutoff) frames.pop_front();
+            while (!audioBlocks.empty()) {
+                const ReplayAudioBlock &front = audioBlocks.front();
+                const qint64 endMs = front.startMs
+                    + qint64(front.pcm.size() / 4) * 1000 / kAudioRate;
+                if (endMs < cutoff) audioBlocks.pop_front();
+                else break;
+            }
+            // 之前因还没采到画面而挂起的保存请求，现在可以保存了
+            if (!pendingSavePath.isEmpty()) {
+                spawnSnapshot(pendingSavePath, pendingSaveSeconds, frameNow);
+                pendingSavePath.clear();
+            }
+        }
+    } while (false);
+
+    cleanup();
+    if (SUCCEEDED(com)) CoUninitialize();
 }

@@ -3,9 +3,9 @@ QT += core gui widgets network
 CONFIG += c++17
 
 # 应用名与产物
-TARGET = PicRope
+TARGET = LumoDock
 TEMPLATE = app
-VERSION = 1.2.1
+VERSION = 2.0.0
 
 DEFINES += QT_DEPRECATED_WARNINGS
 
@@ -30,6 +30,7 @@ SOURCES += \
     core/capture.cpp \
     core/translate.cpp \
     core/recorder.cpp \
+    core/gifencoder.cpp \
     core/scrollstitcher.cpp \
     core/updater.cpp \
     ui/themes.cpp \
@@ -62,6 +63,7 @@ HEADERS += \
     core/capture.h \
     core/translate.h \
     core/recorder.h \
+    core/gifencoder.h \
     core/scrollstitcher.h \
     core/updater.h \
     ui/themes.h \
@@ -89,11 +91,11 @@ win32: LIBS += -luser32 -lgdi32 -lshell32 -lshcore -ldwmapi -lole32 \
                -luuid -ld3d11 -ldxgi -lmfplat -lmfreadwrite -lmfuuid
 
 # 翻译文件
-TRANSLATIONS += translations/PicRope_en.ts
+TRANSLATIONS += translations/LumoDock_en.ts
 
 # 构建后把翻译文件复制到产物旁，确保运行时能加载 .qm
 win32 {
-    QMAKE_POST_LINK += copy /y $$shell_quote($$shell_path($$PWD/translations/PicRope_en.qm)) $$shell_quote($$shell_path($$OUT_PWD/release/translations/PicRope_en.qm))
+    QMAKE_POST_LINK += copy /y $$shell_quote($$shell_path($$PWD/translations/LumoDock_en.qm)) $$shell_quote($$shell_path($$OUT_PWD/release/translations/LumoDock_en.qm))
     # Qt 基础模块中文翻译：QMessageBox 标准按钮显示「是 / 否 / 确定」
     QMAKE_POST_LINK += $$escape_expand(\\n\\t)copy /y $$shell_quote($$shell_path($$[QT_INSTALL_TRANSLATIONS]/qtbase_zh_CN.qm)) $$shell_quote($$shell_path($$OUT_PWD/release/translations/qtbase_zh_CN.qm))
 }

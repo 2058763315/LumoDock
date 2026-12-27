@@ -15,6 +15,9 @@ class QPaintEvent;
 class QMouseEvent;
 class QWheelEvent;
 class QKeyEvent;
+class QShowEvent;
+class QHideEvent;
+class QMovie;
 class StateStore;
 class ScreenshotOverlay;
 
@@ -37,6 +40,8 @@ protected:
     void mouseReleaseEvent(QMouseEvent *) override;
     void wheelEvent(QWheelEvent *) override;
     void keyPressEvent(QKeyEvent *) override;
+    void showEvent(QShowEvent *) override;
+    void hideEvent(QHideEvent *) override;
 
 private:
     void loadDirectory(const QString &path);
@@ -67,6 +72,7 @@ private:
 
     QImage image_;
     QPixmap display_;
+    QMovie *movie_ = nullptr;   // 动图 GIF 播放器（静态图片为空）
     QStringList files_;
     int index_ = -1;
     QString currentPath_;

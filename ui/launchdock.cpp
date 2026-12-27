@@ -24,7 +24,6 @@
 #include <QMimeData>
 #include <QPainter>
 #include <QPixmap>
-#include <QPropertyAnimation>
 #include <QScreen>
 #include <QSet>
 #include <QStandardPaths>
@@ -35,6 +34,7 @@
 #include <QToolTip>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QVariantAnimation>
 #include <algorithm>
 #include <functional>
 
@@ -242,14 +242,18 @@ LaunchDock::LaunchDock(StateStore *store, QWidget *parent)
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_NoSystemBackground);
+    setAttribute(Qt::WA_ShowWithoutActivating);   // 滑出时抢焦点会打断当前窗口输入
     setAcceptDrops(true);
 
-    auto *layout = new QVBoxLayout(this);
+    // 内容层：窗口本身固定贴在屏幕边缘不动，滑出 / 收起只平移这一层，
+    // 避免每帧移动半透明顶层窗口带来的卡顿（拖入文件时尤其明显）
+    content_ = new QWidget(this);
+    auto *layout = new QVBoxLayout(content_);
     layout->setContentsMargins(kDockMargin, kDockMargin, kDockMargin, kDockMargin);
     layout->setSpacing(kButtonSpacing);
 
     // 快捷方式网格：直接铺在窗口底色上，不再使用滚动区，避免背景色不一致
-    gridHost_ = new QWidget(this);
+    gridHost_ = new QWidget(content_);
     gridHost_->setObjectName(QStringLiteral("launchGrid"));
     gridHost_->setStyleSheet(QStringLiteral("QWidget#launchGrid{background:transparent;}"));
     grid_ = new QGridLayout(gridHost_);
@@ -258,7 +262,7 @@ LaunchDock::LaunchDock(StateStore *store, QWidget *parent)
     layout->addWidget(gridHost_);
 
     const DockMetrics initialMetrics = dockMetrics(store_ ? store_->state.launchDockIconSize : 1);
-    addButton_ = new LaunchDockButton(this);
+    addButton_ = new LaunchDockButton(content_);
     addButton_->setAutoRaise(true);
     addButton_->setIconSize(QSize(initialMetrics.icon, initialMetrics.icon));
     addButton_->setFixedSize(initialMetrics.button, initialMetrics.button);
@@ -291,9 +295,21 @@ LaunchDock::LaunchDock(StateStore *store, QWidget *parent)
 
     refreshShortcuts();
 
-    anim_ = new QPropertyAnimation(this, "pos", this);
+    anim_ = new QVariantAnimation(this);
     anim_->setDuration(180);
     anim_->setEasingCurve(QEasingCurve::OutCubic);
+    connect(anim_, &QVariantAnimation::valueChanged, this, [this](const QVariant &value){
+        setSlideOffset(value.toReal());
+    });
+    connect(anim_, &QVariantAnimation::finished, this, [this]{
+        if (shown_) {
+            finishSlide();
+        } else {
+            sliding_ = false;
+            slideSnapshot_ = QPixmap();
+            hide();
+        }
+    });
 
     timer_ = new QTimer(this);
     timer_->setInterval(50);
@@ -318,7 +334,74 @@ void LaunchDock::forceHidden()
     shown_ = false;
     awaySince_ = -1;
     dragActive_ = false;
+    sliding_ = false;
+    slideSnapshot_ = QPixmap();
+    if (content_) content_->show();
+    setSlideOffset(0.0);
     hide();
+}
+
+void LaunchDock::prewarm()
+{
+    if (prewarmed_ || shown_) return;
+    prewarmed_ = true;
+    // 把所有屏幕并集的左侧之外作为预热位置：那里不在任何显示器范围内，不会闪一下，
+    // 但能完整走一遍原生窗口创建、样式与图标绘制，首次滑出时不再卡顿
+    QRect virtualRect;
+    const QList<QScreen *> screens = QGuiApplication::screens();
+    for (QScreen *s : screens) {
+        if (!s) continue;
+        virtualRect = virtualRect.isNull() ? s->geometry() : virtualRect.united(s->geometry());
+    }
+    if (virtualRect.isNull()) {
+        QScreen *screen = QGuiApplication::primaryScreen();
+        if (!screen) return;
+        virtualRect = screen->geometry();
+    }
+    move(virtualRect.left() - width() - 64, virtualRect.top() + 40);
+    show();
+    QTimer::singleShot(0, this, [this]{
+        if (!shown_) hide();
+    });
+}
+
+void LaunchDock::setSlideOffset(qreal offset)
+{
+    if (qFuzzyCompare(slideOffset_ + 1.0, offset + 1.0)) return;
+    slideOffset_ = offset;
+    if (content_ && !sliding_) content_->move(qRound(offset), 0);
+    update();
+}
+
+QPixmap LaunchDock::captureSnapshot()
+{
+    // 动画期间按钮不再参与逐帧绘制：开始前把完整外观渲染成一张带透明通道的静态图
+    if (content_) {
+        content_->show();
+        content_->move(0, 0);
+        if (auto *l = content_->layout()) l->activate();
+        if (gridHost_) {
+            if (auto *l = gridHost_->layout()) l->activate();
+        }
+    }
+    const qreal dpr = devicePixelRatioF();
+    QPixmap pm(size() * dpr);
+    pm.setDevicePixelRatio(dpr);
+    pm.fill(Qt::transparent);
+    render(&pm);
+    return pm;
+}
+
+void LaunchDock::finishSlide()
+{
+    sliding_ = false;
+    slideSnapshot_ = QPixmap();
+    slideOffset_ = 0.0;
+    if (content_) {
+        content_->move(0, 0);
+        content_->show();
+    }
+    update();
 }
 
 void LaunchDock::refreshUiMode()
@@ -496,14 +579,32 @@ void LaunchDock::refreshShortcuts()
 void LaunchDock::updateDockSize()
 {
     const int maxHeight = maxDockHeight();
-    setFixedSize(desiredWidth_, qMin(desiredHeight_, maxHeight));
+    const int h = qMin(desiredHeight_, maxHeight);
+    setFixedSize(desiredWidth_, h);
+    if (content_) {
+        content_->setFixedSize(desiredWidth_, h);
+        if (!sliding_) content_->move(qRound(slideOffset_), 0);
+    }
 }
 
 void LaunchDock::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    const QRectF body = QRectF(rect()).adjusted(1, 1, -1, -1);
+    const int off = qRound(slideOffset_);
+    if (sliding_ && !slideSnapshot_.isNull()) {
+        // 动画帧只贴静态快照：不重绘按钮、不触发样式表，拖入文件时也能保持流畅
+        p.drawPixmap(off, 0, slideSnapshot_);
+        if (dragActive_) {
+            p.setPen(QPen(Accent::base(), 1.8));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(QRectF(off + 1.0, 1.0, width() - 2.0, height() - 2.0),
+                              12, 12);
+        }
+        return;
+    }
+    // 静止状态：底板跟随内容层一起平移，收回时整块滑出窗口外（窗口本身保持不动）
+    const QRectF body(off + 1.0, 1.0, width() - 2.0, height() - 2.0);
     const QColor border = dragActive_
         ? Accent::base()
         : QColor(UiMode::pick("#D8DEE8", "#3B4658"));
@@ -799,22 +900,27 @@ void LaunchDock::showOnSide(bool left)
     const int targetHeight = qMin(desiredHeight_, maxHeight);
     if (width() != desiredWidth_ || height() != targetHeight)
         setFixedSize(desiredWidth_, targetHeight);
+    if (content_ && (content_->width() != desiredWidth_ || content_->height() != targetHeight))
+        content_->setFixedSize(desiredWidth_, targetHeight);
     screenGeom_ = avail;
     leftSide_ = left;
     shown_ = true;
     const int y = avail.top() + (avail.height() - height()) / 2;
     const int targetX = left ? avail.left() : avail.right() - width() + 1;
-    const int startX = left ? avail.left() - width() : avail.right() + 1;
+    const qreal hiddenOffset = left ? -width() : width();
     anim_->stop();
-    move(startX, y);
+    move(targetX, y);
+    // 先以静止状态截一张完整外观，再隐藏真实控件，只平移快照做滑出动画
+    sliding_ = false;
+    slideOffset_ = 0.0;
+    slideSnapshot_ = captureSnapshot();
+    sliding_ = true;
+    if (content_) content_->hide();
+    setSlideOffset(hiddenOffset);
     show();
     raise();
-    anim_->disconnect();
-    connect(anim_, &QPropertyAnimation::finished, this, [this]{
-        if (!shown_) hide();
-    });
-    anim_->setStartValue(QPoint(startX, y));
-    anim_->setEndValue(QPoint(targetX, y));
+    anim_->setStartValue(hiddenOffset);
+    anim_->setEndValue(0.0);
     anim_->start();
 }
 
@@ -823,13 +929,17 @@ void LaunchDock::hideDock()
     if (!shown_) return;
     shown_ = false;
     awaySince_ = -1;
-    const int targetX = leftSide_ ? screenGeom_.left() - width() : screenGeom_.right() + 1;
+    const qreal hiddenOffset = leftSide_ ? -width() : width();
     anim_->stop();
-    anim_->disconnect();
-    connect(anim_, &QPropertyAnimation::finished, this, [this]{
-        if (!shown_) hide();
-    });
-    anim_->setStartValue(pos());
-    anim_->setEndValue(QPoint(targetX, y()));
+    if (slideSnapshot_.isNull()) {
+        sliding_ = false;
+        slideOffset_ = 0.0;
+        if (content_) content_->show();
+        slideSnapshot_ = captureSnapshot();
+        if (content_) content_->hide();
+        sliding_ = true;
+    }
+    anim_->setStartValue(slideOffset_);
+    anim_->setEndValue(hiddenOffset);
     anim_->start();
 }

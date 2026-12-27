@@ -2,6 +2,7 @@
 // =====================================================================
 //  ui/record.h — 录屏交互界面
 //   RecordOverlay：选择录制区域（全屏 / 窗口 / 自定义框选）
+//   RecordCountdown：开始录制前屏幕中央的大数字倒数
 //   RecordBar：录制中的悬浮控制条（计时、暂停、取消、停止）
 //   RecordFrame：录制区域边框（画在选区外侧，不会被录进画面）
 // =====================================================================
@@ -23,11 +24,15 @@ class RecordOverlay : public QWidget
 {
     Q_OBJECT
 public:
-    explicit RecordOverlay(StateStore *store, QWidget *parent = nullptr);
+    enum Mode { Video, Gif };   // 录屏（MP4，可带声音）/ GIF 录制（无声音）
+    explicit RecordOverlay(StateStore *store, Mode mode = Video, QWidget *parent = nullptr);
+
+    void setDelaySeconds(int seconds);   // 设置页改动延时录制后同步工具栏显示
 
 signals:
     void confirmed(const QRect &globalLogical, const QString &screenName);
     void cancelled();
+    void recordDelayChanged(int seconds);   // 工具栏调整延时录制（已写入配置）
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -81,9 +86,36 @@ private:
     bool autoWindow_ = false;
 
     QWidget *bar_ = nullptr;
-    QLabel *sizeLabel_ = nullptr;
+    QLabel *delayValueLabel_ = nullptr;
     QAbstractButton *startButton_ = nullptr;
     StateStore *store_ = nullptr;
+    Mode mode_ = Video;
+};
+
+// ---------------------------------------------------------------------
+// 开始录制前的屏幕中央大数字倒数（0~10 秒），按 Esc 取消
+class RecordCountdown : public QWidget
+{
+    Q_OBJECT
+public:
+    RecordCountdown(int seconds, const QRect &screenGeometry, QWidget *parent = nullptr);
+
+    void cancel();   // 立即取消倒数（热键再次触发等）
+
+signals:
+    void finished();
+    void cancelled();
+
+protected:
+    void paintEvent(QPaintEvent *) override;
+
+private:
+    void tick();
+
+    int total_ = 3;
+    int remaining_ = 3;
+    QElapsedTimer clock_;
+    QTimer *timer_ = nullptr;
 };
 
 // ---------------------------------------------------------------------

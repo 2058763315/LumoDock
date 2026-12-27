@@ -2,7 +2,7 @@
 (function () {
   var DICT = {
     /* ---------- 通用 ---------- */
-    "图绳": "PicRope",
+    "灵坞": "LumoDock",
     "功能": "Features",
     "篮子": "Basket",
     "文字": "Text",
@@ -19,7 +19,7 @@
     "设置…": "Settings…",
     "显示/收起": "Show/Hide",
     "自动弹出": "Auto pop-up",
-    "退出图绳": "Exit PicRope",
+    "退出灵坞": "Exit LumoDock",
     "剪贴板收集 · 图片": "Clipboard capture · Images",
     "剪贴板收集 · 文字": "Clipboard capture · Text",
     "重命名…": "Rename…",
@@ -100,7 +100,7 @@
     "关闭查看器": "Close the viewer",
 
     /* ---------- 首页 · 下载 ---------- */
-    "下载图绳": "Download PicRope",
+    "下载灵坞": "Download LumoDock",
     "支持 Windows 10 / 11（64 位）。安装版与绿色版功能一致，任选其一。":
       "Windows 10 / 11 (64-bit). The installer and the portable build are feature-identical; pick either.",
     "推荐": "Recommended",
@@ -151,8 +151,8 @@
     "还有一些没提到的细节，可以直接到 GitHub 提 issue。":
       "Anything we missed? Open an issue on GitHub.",
     "它和系统截图工具有什么不同？": "How is it different from the system screenshot tool?",
-    "系统截图是「截完就结束」，图绳负责的是之后那一段：自动收集、按内容去重、排在顶部随时取用，还能把暂时不用的图片收进篮子。":
-      "The system tool stops when the shot is taken. PicRope handles what comes next: collecting, de-duplicating by content, keeping everything at the top edge, and parking the rest in the basket.",
+    "系统截图是「截完就结束」，灵坞负责的是之后那一段：自动收集、按内容去重、排在顶部随时取用，还能把暂时不用的图片收进篮子。":
+      "The system tool stops when the shot is taken. LumoDock handles what comes next: collecting, de-duplicating by content, keeping everything at the top edge, and parking the rest in the basket.",
     "绳子会挡住屏幕内容吗？": "Does the rope cover what's on screen?",
     "不会。绳子贴在屏幕顶部边缘，平时隐藏，鼠标移到顶部才展开，离开就收起。也可以在托盘菜单里临时关掉自动弹出。":
       "No. It hugs the top edge, stays hidden by default, unfolds when the cursor reaches the top and hides when you leave. Auto pop-up can also be switched off from the tray menu.",
@@ -160,12 +160,12 @@
     "保存在程序目录下的 data 文件夹中，升级与卸载都会保留。取下图片时可选择保留原文件。":
       "In the data folder next to the program. Upgrades and uninstalls keep it, and taking an image off the rope can leave the file in place.",
     "绿色版怎么设置开机自启？": "How do I enable launch at login in the portable build?",
-    "打开「设置 → 功能」，勾选「开机时自动启动图绳」即可。它与安装包写入的是同一个注册表项，因此安装版在向导里勾选的自启，也能在这里关闭。":
-      "Open Settings → Features and tick “Start PicRope at login”. It writes the same registry entry as the installer, so a launch-at-login choice made during setup can be turned off here too.",
+    "打开「设置 → 功能」，勾选「开机时自动启动灵坞」即可。它与安装包写入的是同一个注册表项，因此安装版在向导里勾选的自启，也能在这里关闭。":
+      "Open Settings → Features and tick “Start LumoDock at login”. It writes the same registry entry as the installer, so a launch-at-login choice made during setup can be turned off here too.",
     "为什么切换语言后需要重启？": "Why does changing the language need a restart?",
     "当前版本采用重启生效的方式加载翻译文件，切换时会询问是否立即重启，选「否」则保持原语言不变。":
       "This version loads its translation files at startup. You'll be asked to restart right away; choosing No keeps the current language.",
-    "Copyright © 图绳 PicRope · 基于 Qt 6 重构": "Copyright © PicRope · Rebuilt with Qt 6",
+    "Copyright © 灵坞 LumoDock · 基于 Qt 6 重构": "Copyright © LumoDock · Rebuilt with Qt 6",
 
     /* ---------- 文档页 ---------- */
     "首页": "Home",
@@ -181,9 +181,9 @@
     "设置项": "Settings",
     "快捷键": "Shortcuts",
     "没找到答案？可以到 GitHub 提 issue。": "Not covered here? Open an issue on GitHub.",
-    "图绳由托盘图标常驻运行，界面主要是一条贴在屏幕顶部的绳子。启动后：":
-      "PicRope runs from the tray; its main surface is a rope pinned to the top edge of the screen. After launch:",
-    "托盘区出现图绳图标，右键可打开全部菜单": "An icon appears in the tray; right-click it for the full menu",
+    "灵坞由托盘图标常驻运行，界面主要是一条贴在屏幕顶部的绳子。启动后：":
+      "LumoDock runs from the tray; its main surface is a rope pinned to the top edge of the screen. After launch:",
+    "托盘区出现灵坞图标，右键可打开全部菜单": "An icon appears in the tray; right-click it for the full menu",
     "把鼠标移到屏幕上边缘，绳子自动展开": "Move the cursor to the top edge and the rope unfolds",
     "之后每次截图，图片会自动挂到绳子上": "Every screenshot after that hangs on the rope automatically",
     "安装版与绿色版": "Installer vs. portable",
@@ -195,16 +195,16 @@
     "解压": "Unzip",
     "后直接运行": "and run",
     "，不写系统目录": "; nothing is written outside the folder",
-    "图绳使用单实例锁。已经有一个实例在运行时，再次启动会提示「图绳已在运行」，不会有第二个图标出现。":
-      "PicRope is single-instance. If it is already running, launching it again says “PicRope is already running” and no second icon appears.",
-    "图绳不替换系统截图工具，它负责截图之后的部分。目前会从两个来源收集图片：":
-      "PicRope doesn't replace the system screenshot tool; it takes over afterwards. Images come from two sources:",
+    "灵坞使用单实例锁。已经有一个实例在运行时，再次启动会提示「灵坞已在运行」，不会有第二个图标出现。":
+      "LumoDock is single-instance. If it is already running, launching it again says “LumoDock is already running” and no second icon appears.",
+    "灵坞不替换系统截图工具，它负责截图之后的部分。目前会从两个来源收集图片：":
+      "LumoDock doesn't replace the system screenshot tool; it takes over afterwards. Images come from two sources:",
     "剪贴板": "Clipboard",
     "：复制图片、或用": ": copy an image, or press",
     "截图后，图片自动保存并挂上绳子": "and the shot is saved and hung on the rope",
     "「屏幕截图」文件夹": "The Screenshots folder",
     "：系统截图工具存入的图片同样会被收集": ": images saved by the system tool are collected too",
-    "同一张图片经多个来源出现时，图绳按": "When the same image arrives from several sources, PicRope de-duplicates by",
+    "同一张图片经多个来源出现时，灵坞按": "When the same image arrives from several sources, LumoDock de-duplicates by",
     "图片内容": "image content",
     "去重，只保留一张，不会重复挂两次。": "and keeps a single copy, so nothing hangs twice.",
     "收集行为可以在托盘菜单里分别关闭：": "Collection can be switched off separately from the tray menu:",
@@ -287,7 +287,7 @@
     "界面语言": "Interface language",
     "跟随系统 / 简体中文 / English，默认跟随系统：中文系统显示简体中文，其余显示 English；切换后提示重启":
       "Follow system / Simplified Chinese / English, Follow system by default: Chinese systems show Simplified Chinese, everything else shows English. You'll be asked to restart",
-    "开机时自动启动图绳": "Start PicRope at login",
+    "开机时自动启动灵坞": "Start LumoDock at login",
     "绿色版可直接勾选；与安装包写入同一注册表项，安装时勾选的自启也能在这里关闭":
       "Portable builds can tick it directly. It writes the same registry entry as the installer, so a launch-at-login choice made during setup can be turned off here too",
     "若注册表里的自启项指向旧版本路径，取消勾选再重新勾选一次，即可更新为当前程序的路径。":
@@ -295,7 +295,7 @@
     "「显示 / 收起挂绳」的热键可以自定义：点进输入框，按下新的组合键即可，默认 ":
       "The Show / hide rope hotkey is customizable: click the field and press a new combination; the default is",
     "热键必须包含 Ctrl、Alt、Shift 或 Win 之一；修改后立即生效并保存。若与其它程序冲突，会提示并回滚到上一个可用热键。":
-      "The hotkey must include Ctrl, Alt, Shift or Win; changes apply immediately and are saved. If another program already uses it, PicRope warns you and restores the previous one.",
+      "The hotkey must include Ctrl, Alt, Shift or Win; changes apply immediately and are saved. If another program already uses it, LumoDock warns you and restores the previous one.",
     "栏目中会列出全部快捷键：灰色带锁标记的是系统或查看器内置，鼠标移上去会说明来源，无法在此修改。":
       "Every shortcut is listed here. Grey entries with a lock belong to Windows or the viewer; hover to see where they come from — they can't be changed here.",
     "卡片尺寸": "Card size",
@@ -358,7 +358,7 @@
     "图片与文字收藏：图片篮子与文字笔记新增「收藏 / 取消收藏」（支持多选批量），新增「进入收藏 / 退出收藏」模式；收藏项显示黄色星标，状态自动保存并在重启后保留，重命名同步更新、删除同步清理": "Image and text favorites: the basket and text notes gain Favorite/Unfavorite (with multi-select batch actions) and an Enter/Exit favorites mode; favorites show a yellow star, state is saved automatically and kept across restarts, renames sync through and deletions clean up references",
     "设置新增「搜索清空后」行为：回到顶部（默认）/ 保持选中，同时应用于图片篮子与文字笔记；保持选中时恢复原多选项与当前项并滚动到选中内容": "New After-clearing-search behavior in Settings: Back to top (default) or Keep selection, applied to both the basket and text notes; Keep selection restores the previous multi-selection and current item and scrolls to it",
     "「收起延迟」新增「立即」与「从不」：立即在鼠标离开后马上收起，从不仅关闭离开后的自动收起（不影响手动收起）；英文界面「立即」简洁显示为 0s": "Auto-hide delay gains Immediate and Never: Immediate collapses as soon as the mouse leaves, while Never only turns off leave-triggered auto-collapse (manual collapse still works); in English, Immediate is shown concisely as 0s",
-    "设置 →「关于」新增「项目链接」，点击右侧按钮用默认浏览器打开图绳项目主页": "Settings → About gains a Project link; click the button on the right to open the PicRope project homepage in your default browser",
+    "设置 →「关于」新增「项目链接」，点击右侧按钮用默认浏览器打开灵坞项目主页": "Settings → About gains a Project link; click the button on the right to open the LumoDock project homepage in your default browser",
     "设置中心改为独立页面：功能、快捷键、外观、数据、其他、关于通过左侧导航切换，每页独立滚动；切换主题时保留当前页、窗口位置与滚动位置；功能页行高间距统一，「文字渲染」「收起延迟」移入「功能」，快捷键与关于页行高一致": "Settings becomes independent pages: Features, Shortcuts, Appearance, Data, Other and About are switched from the left nav, each scrolling on its own; switching theme keeps the current page, window position and scroll position; the Features page has consistent row heights and spacing, Text rendering and Auto-hide delay move into Features, and the Shortcuts and About pages share the same row height",
     "外观与数据页排版优化：主题卡片改为三列等宽自适应，色相、饱和度、亮度调节条统一缩短并在中英文下对齐，数据页扫描、导出、导入、打开、清理、清空按钮统一宽度": "Appearance and Data page layout: theme cards become three equal-width responsive columns; the Hue, Saturation and Brightness sliders are uniformly shortened and aligned in both languages; the Data page Scan, Export, Import, Open, Clean and Clear buttons share one width",
     "收藏体验与英文界面：收藏星标取消额外底色只留黄色星星，文字收藏后保留多选与可视位置不再跳到底部；修正精简英文文案（外观页主题色标签统一为 Color），优化长标签显示，构建脚本自动重新生成并同步翻译": "Favorite UX and English UI: favorite stars drop the extra background and keep just the yellow star; favoriting text notes keeps the multi-selection and visible position instead of jumping to the bottom; trimmed English copy (the theme color label is unified as Color on the Appearance page), long-label display improved, and the build script regenerates and syncs translations automatically",
@@ -541,7 +541,7 @@
       "Standard / HD / Ultra HD; it sets the bitrate and file size — HD is plenty for coding demos",
     "录制鼠标指针": "Record mouse cursor",
     "桌面复制本身不含光标，勾选后由软件叠加到画面中":
-      "Desktop Duplication has no cursor of its own; PicRope draws it into the frame when this is ticked",
+      "Desktop Duplication has no cursor of its own; LumoDock draws it into the frame when this is ticked",
     "录制电脑正在播放的声音（扬声器回环），默认开启":
       "Records what the computer is playing through speaker loopback, on by default",
     "点「检测设备」刷新可用麦克风并单选，与系统声音混合成同一条音轨":
@@ -586,10 +586,10 @@
     "可收藏 / 取消收藏，进入收藏模式快速回看常用内容":
       "Favorite / unfavorite items and enter favorites mode to quickly revisit frequently used content",
     "区域截图 / 标注": "Region capture / annotate",
-    "图绳自带区域截图与标注（Ctrl + Alt + S），截完自动收集、按内容去重、排在顶部随时取用，不用再切到系统截图工具；同时仍兼容剪贴板与「屏幕截图」文件夹的图片收集，暂时不用的图片可以收进篮子。":
-      "PicRope has its own region capture and annotation (Ctrl + Alt + S): after capturing, images are collected automatically, de-duplicated by content and lined up at the top for instant use — no need to switch to the system screenshot tool. It still also collects images from the clipboard and the Screenshots folder, and you can stash unused ones in the basket.",
-    "图绳自带区域截图与标注，也负责截图之后的收集与管理，来源有三处：":
-      "PicRope has built-in region capture and annotation, and also handles collection and management after capture, from three sources:",
+    "灵坞自带区域截图与标注（Ctrl + Alt + S），截完自动收集、按内容去重、排在顶部随时取用，不用再切到系统截图工具；同时仍兼容剪贴板与「屏幕截图」文件夹的图片收集，暂时不用的图片可以收进篮子。":
+      "LumoDock has its own region capture and annotation (Ctrl + Alt + S): after capturing, images are collected automatically, de-duplicated by content and lined up at the top for instant use — no need to switch to the system screenshot tool. It still also collects images from the clipboard and the Screenshots folder, and you can stash unused ones in the basket.",
+    "灵坞自带区域截图与标注，也负责截图之后的收集与管理，来源有三处：":
+      "LumoDock has built-in region capture and annotation, and also handles collection and management after capture, from three sources:",
     "内置截图": "Built-in capture",
     "：按": ": press",
     "调出区域截图（可在「设置 → 快捷键」自定义），支持多屏、选区拖动 / 移动 / 缩放与局部放大镜；工具栏内置矩形、椭圆、箭头、画笔、马赛克与文字标注，可撤销 / 重做；完成后自动写入剪贴板并挂到绳子上，也可另存或贴图置顶":
@@ -614,8 +614,8 @@
     "与": "and",
     "主题、挂绳外观、卡片尺寸、不透明度等选项都是平铺的分段选择，单击即切换。":
       "Theme, rope skin, card size, opacity and other options are flat segmented selectors — click to switch.",
-    "后，启动时会自动查询新版本；发现新版本时可下载并启动安装程序；右侧「项目链接」可用默认浏览器打开图绳项目主页。":
-      "is on, it checks for new versions on launch; when a new version is found you can download and run the installer; the Project link on the right opens the PicRope project home page in your default browser.",
+    "后，启动时会自动查询新版本；发现新版本时可下载并启动安装程序；右侧「项目链接」可用默认浏览器打开灵坞项目主页。":
+      "is on, it checks for new versions on launch; when a new version is found you can download and run the installer; the Project link on the right opens the LumoDock project home page in your default browser.",
     "显示 / 收起挂绳（默认，可在设置 →「快捷键」中修改）":
       "Show / hide rope (default; change it under Settings → Shortcuts)",
     "区域截图与标注（默认，可在设置 →「快捷键」中修改）":
@@ -666,8 +666,8 @@
       "When the new limit is lower than the current count, confirming only saves the limit; cleanup happens on the next add or delete of an image / text / recording. The oldest non-favorite items are removed first, and favorites are deleted last.",
 
     /* ---------- 文档页 · v1.2.0 ---------- */
-    "从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.2.1 版本，Windows 10 / 11 64 位。":
-      "From install to daily use, about ten minutes read in order. Written for 1.2.1 on Windows 10 / 11 64-bit.",
+    "从安装到日常使用，按顺序读一遍大约十分钟。适用于 2.0.0 版本，Windows 10 / 11 64 位。":
+      "From install to daily use, about ten minutes read in order. Written for 2.0.0 on Windows 10 / 11 64-bit.",
     "调出区域截图（可在「设置 → 快捷键」自定义），支持多屏、选区拖动 / 移动 / 缩放与局部放大镜；工具栏内置矩形、椭圆、箭头、画笔、马赛克与文字标注，可撤销 / 重做；矩形、椭圆、箭头等标注画好后可以直接拖动调整位置（选择工具下按住内部或线条，当前绘制工具下按住同类标注的描边即可）；完成后自动写入剪贴板并挂到绳子上，也可另存或贴图置顶":
       "to invoke region capture (customizable in Settings → Shortcuts), with multi-monitor support, drag / move / resize selection and a local magnifier; the toolbar offers rectangle, ellipse, arrow, brush, mosaic and text annotation, with undo / redo; finished rectangles, ellipses, arrows and other annotations can be dragged to reposition (hold inside or on a line with Select, or on the same kind of annotation's outline in the drawing tool); on finish it writes to the clipboard and hangs on the rope, or you can save a copy or pin it on top",
     "开始后屏幕上会出现悬浮控制条，显示计时，可随时暂停 / 继续、取消（立即停止并丢弃本次录制、删除文件）或停止，也能拖到任意位置；控制条与录制边框不会被录进画面。录制成功或失败不会再弹出系统通知，录制失败时仍会给出错误提示。":
@@ -716,10 +716,10 @@
       "Click the row to expand details; scanning separately totals image files, the text-notes JSON, recording files, and Config & other metadata such as config, image/recording path files and color-history data",
     "清除无关图片": "Clear unrelated images",
     "扫描图片收集目录中未被软件记录引用的图片并移入回收站":
-      "Scans the capture folder for images not referenced by PicRope and moves them to the Recycle Bin",
+      "Scans the capture folder for images not referenced by LumoDock and moves them to the Recycle Bin",
     "清除无关视频": "Clear unrelated videos",
     "扫描录像目录中不受软件控制的视频（只保留软件自己录制的":
-      "Scans the recording folder for videos not managed by PicRope (keeping only files recorded by PicRope named",
+      "Scans the recording folder for videos not managed by LumoDock (keeping only files recorded by LumoDock named",
     "录屏_yyyyMMdd_HHmmss.mp4": "录屏_yyyyMMdd_HHmmss.mp4",
     "）并移入回收站": ") and moves them to the Recycle Bin",
     "清空图片篮子": "Clear image basket",
@@ -731,7 +731,7 @@
     "清空录屏胶卷中的全部录屏，文件移入回收站":
       "Clears all recordings in the recording roll and moves the files to the Recycle Bin",
     "清除无关图片与清除无关视频只清理不受软件控制、通过移动或复制等方式放入对应文件夹的图片或视频。":
-      "Clear unrelated images and Clear unrelated videos only remove images or videos not managed by PicRope that were placed in the corresponding folder by moving, copying or other means.",
+      "Clear unrelated images and Clear unrelated videos only remove images or videos not managed by LumoDock that were placed in the corresponding folder by moving, copying or other means.",
     "文字工具": "Text tools",
     "识别语言": "Recognition language",
     "自动（跟随系统）/ 中文 / 英文；识别使用 Windows 自带引擎，完全离线":
@@ -801,7 +801,7 @@
     "结尾并自动使用 Free 接口，Pro 密钥自动使用 Pro 接口":
       "and automatically use the Free endpoint; Pro keys automatically use the Pro endpoint",
     "程序内置的是百度翻译接口，内置账号仅用于「百度翻译」；切换到 DeepL 后需要填写自己的 API Key。":
-      "The API built into PicRope is Baidu Translate, and its built-in account is only used for Baidu Translate; switching to DeepL requires your own API Key.",
+      "The API built into LumoDock is Baidu Translate, and its built-in account is only used for Baidu Translate; switching to DeepL requires your own API Key.",
 
     /* ---------- 取色器与主题弹窗 ---------- */
     "取色器": "Color picker",
@@ -825,12 +825,12 @@
     "复制 HEX": "Copy HEX",
     "复制 RGB": "Copy RGB",
     "。取色阶段按 ": ". Press ",
-    " 或右键取消。结果写入剪贴板时带有图绳自有标记，不会被文字笔记再次收集。":
-      " or right-click to cancel while picking. Copied results carry PicRope's own clipboard marker and are not collected by Text notes again.",
+    " 或右键取消。结果写入剪贴板时带有灵坞自有标记，不会被文字笔记再次收集。":
+      " or right-click to cancel while picking. Copied results carry LumoDock's own clipboard marker and are not collected by Text notes again.",
     "）复制到剪贴板，":
       ") to the clipboard, ",
-    "或右键取消。取色写入剪贴板时带有图绳自有标记，不会被文字笔记再次收集。":
-      "or right-click to cancel. The copied color carries PicRope's own clipboard marker, so Text notes does not collect it again.",
+    "或右键取消。取色写入剪贴板时带有灵坞自有标记，不会被文字笔记再次收集。":
+      "or right-click to cancel. The copied color carries LumoDock's own clipboard marker, so Text notes does not collect it again.",
     "一级为「默认显示 / 自定义 / 全部隐藏」；二级包含图片篮子 / 文字笔记 / 录屏胶卷 / 设置 / 截图 / 录屏 / 取色器。默认显示 = 原有四项开启，截图、录屏与取色器关闭；其他任意组合自动显示为自定义；全部隐藏 = 七项全关。菜单最多只能同时显示 4 项，打开第 5 项时会弹窗提醒并恢复关闭":
       "The parent options are Default / Custom / Hide all; sub-items are Image basket / Text notes / Recording roll / Settings / Screenshot / Record / Color picker. Default enables the original four and leaves Screenshot, Record and Color picker off; any other combination is shown as Custom, and Hide all disables all seven. At most four may be shown at once; enabling a fifth shows a dialog and switches it back off.",
     "一级为「默认显示 / 自定义 / 全部隐藏」；二级包含图片篮子 / 文字笔记 / 录屏胶卷 / 取色记录 / 设置 / 截图 / 录屏 / 取色器，取色记录位于设置上方。默认显示 = 原有四项开启，其余关闭；菜单最多同时显示 4 项":
@@ -873,8 +873,8 @@
     "在「设置 → 功能 → 挂绳菜单」中打开「取色器」后，挂绳右侧会出现吸管图标。点击后进入全屏桌面取色，屏幕不会变暗；像素放大镜实时显示光标位置、HEX 与完整 RGB 数值，左键单击后会在当前屏幕右下角弹出固定尺寸、可拖动的取色结果卡片，颜色即时刷新，可分别点击":
       "Enable Color picker under Settings → Features → Rope menu to show the eyedropper on the rope. It captures the desktop without dimming; the pixel magnifier shows the cursor position, HEX and complete RGB values. Left-clicking opens a fixed-size draggable result card at the bottom-right of the current screen, refreshed immediately, where you can click",
     "。取色阶段按": ". Press ",
-    "或右键取消。结果写入剪贴板时带有图绳自有标记，不会被文字笔记再次收集。":
-      " or right-click to cancel while picking. Copied results carry PicRope's own clipboard marker and are not collected by Text notes again.",
+    "或右键取消。结果写入剪贴板时带有灵坞自有标记，不会被文字笔记再次收集。":
+      " or right-click to cancel while picking. Copied results carry LumoDock's own clipboard marker and are not collected by Text notes again.",
     "跟随系统 / 浅色 / 深色，默认跟随系统（读取 Windows 应用模式）；设置、挂绳、图片篮子、文字笔记、托盘菜单以及信息 / 警告 / 确认 / 输入弹窗全部使用主题化设计，并随主题色变化；文件选择调用系统原生对话框":
       "Follow system / Light / Dark, defaulting to Follow system (reads the Windows app mode). Settings, rope, image basket, text notes, tray menu and information / warning / confirmation / input dialogs use themed designs that follow the accent color; file selection uses native system dialogs.",
     "新增「录屏胶卷」，支持搜索、多选、收藏、首帧缩略图与空状态；录屏控制条提供暂停 / 取消 / 停止，取消录制静默删除文件且不弹系统通知；截图编辑增强：矩形、椭圆、箭头、画笔与文字支持单击创建及旋转、缩放、移动，贴画窗口提供 12 个内置贴画与「我的贴画」导入 / 删除，马赛克改为矩形 / 圆形 / 连续涂抹及多种效果，长截图完成后进入可裁剪和标注的编辑画布并保留原始分辨率；翻译默认使用内置百度翻译并支持切换 DeepL API；新增挂绳图片悬停预览、主题色 260ms 滑动开关和统一自绘主题弹窗；挂绳空状态移除底部快捷键小字；开机自启移动到功能页第一项；挂绳菜单调整为「默认显示 / 自定义 / 全部隐藏」，包含图片篮子、文字笔记、录屏胶卷、设置、截图、录屏和默认关闭的取色器，七项中最多同时显示四项，截图与录屏图标可直接触发对应功能；新增全屏桌面取色器、像素放大镜与固定尺寸可拖动结果卡片；新增取色器全局快捷键默认 Ctrl+Alt+1，四个可编辑快捷键均支持清空为「无」；自动清理新增录屏胶卷上限；数据页新增录屏统计与清理操作；文件选择改用系统原生对话框；修复快捷键清空按钮高亮框裁切、贴画选中边框残留、缩放指针方向、涂抹无法连续拖动、取色窗口尺寸与刷新、录屏胶卷预览比例、DeepL 迁移、菜单联动、开关状态和构建工具链等问题":
@@ -979,7 +979,7 @@
     "长截图升级：新增纵向 / 横向 / 全向模式和自动滚动；自动滚动不劫持鼠标、点击时暂停，接收帧支持静止栏、悬停高亮与大位移鲁棒配准；全向模式以手动轨迹包围盒为固定目标，达到 100% 覆盖即停止裁剪":
       "Long-screenshot upgrade: Vertical / Horizontal / Omnidirectional modes and Auto Scroll, which does not hijack the mouse and pauses while clicking. Matching tolerates fixed bars, hover overlays and large shifts; Omnidirectional mode fixes the manual path's bounding box as its target and stops/crops at 100% coverage.",
     "新增「录屏胶卷」、取消录制按钮与录屏收藏；截图标注支持移动、旋转、滚轮缩放与 8 手柄自由缩放，贴画窗口与马赛克菜单重做；翻译默认内置百度并支持 DeepL；挂绳菜单含图片篮子 / 文字笔记 / 录屏胶卷 / 取色记录 / 设置 / 截图 / 录屏 / 取色器八项，最多同时显示四项；取色记录支持同色合并、收藏、三列色卡与 500 色自动清理；状态拆分为多个 JSON 并自动迁移旧 state.json；数据页存储统计、备份恢复与清理操作同步扩展；修复快捷键与收藏按钮高亮裁切、取景框被截入、长截图自动滚动 / 配准 / 编辑画布残影、缩放指针、涂抹、贴画、录屏胶卷和构建工具链等问题":
-      "PicRope 1.2.0 adds the Recording roll, cancel-recording action and recording favorites; movable/rotatable/scalable annotations with eight free-resize handles; redesigned sticker and mosaic pickers; built-in Baidu and optional DeepL translation; an eight-item Rope menu limited to four visible entries; Color history with deduplication, favorites, three-column cards and a 500-color auto-clean limit; split JSON storage with automatic legacy migration; expanded data tools and numerous capture, long-screenshot, DPI and UI fixes.",
+      "LumoDock 1.2.0 adds the Recording roll, cancel-recording action and recording favorites; movable/rotatable/scalable annotations with eight free-resize handles; redesigned sticker and mosaic pickers; built-in Baidu and optional DeepL translation; an eight-item Rope menu limited to four visible entries; Color history with deduplication, favorites, three-column cards and a 500-color auto-clean limit; split JSON storage with automatic legacy migration; expanded data tools and numerous capture, long-screenshot, DPI and UI fixes.",
 
     /* ---------- v1.2.1 更新 ---------- */
     "搜索清空逻辑统一：图片篮子、文字笔记、录屏胶卷与取色记录均支持「回到顶部 / 保持选中」；保持选中时，搜索期间保留仍匹配的选中项，清空搜索后恢复多选与当前项并自动滚动定位到对应条目":
@@ -1191,25 +1191,171 @@
     "修复拼图图片缝隙输入框回车或点击其它位置后无法失焦的问题":
       "Fixed the collage image-gap field not losing focus after Enter or clicking elsewhere",
     "点快捷菜单里的「录屏胶卷」按钮，或从托盘菜单打开「录屏胶卷…」。面板会为每个视频自动截取首帧作为缩略图，一行 6 个；支持搜索、多选、双击播放、右键收藏或删除。文件默认保存在 data/Recordings，可在「设置 → 录屏」更改。":
-      "Click Recording roll in the Quick menu or open Recording roll… from the tray. The panel captures each video's first frame as a thumbnail, six per row, and supports search, multi-select, double-click playback and right-click favorite or delete. Files are saved to data/Recordings by default and can be changed under Settings → Recording."
+      "Click Recording roll in the Quick menu or open Recording roll… from the tray. The panel captures each video's first frame as a thumbnail, six per row, and supports search, multi-select, double-click playback and right-click favorite or delete. Files are saved to data/Recordings by default and can be changed under Settings → Recording.",
+
+    /* ---------- 回溯录制、延时录制与使用模式补充 ---------- */
+    "v1.2.1 · 拼图 · 回溯录制 · 启动菜单": "v1.2.1 · Collage · Replay · Launch menu",
+    "内置区域截图与标注、长截图、文字识别与翻译、软件内录屏与系统声音录制，还有回溯录制、拼图、桌面取色器以及快捷菜单与启动菜单：Ctrl + Alt + S 截图、Ctrl + Alt + R 录屏，截完自动挂到屏幕顶部的一条绳子上，鼠标移到顶部即展开，离开自行收起，单击复制、双击用内置查看器打开。":
+      "Built-in region capture and annotation, long screenshots, OCR and translation, in-app recording with system audio, plus Replay, Collage, desktop color picker, Quick menu and Launch menu: Ctrl + Alt + S to capture, Ctrl + Alt + R to record; captures hang on a rope at the top edge, expand on hover, hide on leave, click to copy and double-click to open in the built-in viewer.",
+    "Ctrl + Alt + R 选择窗口、自定义区域或全屏开始录制，支持 0~10 秒延时录制（开始前屏幕中央大数字倒数）；画面取自系统合成器并优先显卡硬件编码，只编码画面变化的帧，录制时不卡。开启回溯录制后后台保留最近 1 分钟画面与声音，在快捷菜单或托盘选择 10 秒 / 30 秒 / 1 分钟即可保存。控制条支持暂停、取消与停止，录好的视频收进「录屏胶卷」，首帧缩略图一目了然。":
+      "Ctrl + Alt + R records a window, custom area or full screen, with a 0–10 s delay (a large countdown appears in the center before recording starts); frames come from the system compositor with GPU hardware encoding preferred and only changed frames encoded, so recording stays smooth. With Replay enabled, the last minute of screen and audio is kept in the background and can be saved as 10 s / 30 s / 1 min from the Quick menu or tray. The bar supports pause, cancel and stop, and videos land in the Recording roll with first-frame thumbnails.",
+    "绳子常驻在屏幕顶部边缘，左右两端各有一枚图钉。鼠标移上去自动展开，离开后收起，不占桌面也不挡视线；全屏程序运行时同样可以从顶边唤醒并保持展开。":
+      "The rope sits at the top edge of the screen with a pin on each end. Hover to expand and leave to retract, with no desktop space blocked; it can also be woken from the top edge and stays visible while a full-screen app is running.",
+    "从屏幕左 / 右边缘滑出，集中图片篮子、文字笔记、录屏胶卷、取色记录、拼图、区域截图、录屏、回溯录制、取色器与设置等入口，可逐项开关；点击「回溯录制」会在按钮旁弹出 10 秒 / 30 秒 / 1 分钟选择；显示与收起延迟可调，与启动菜单占用同一侧时会弹窗确认并自动关闭另一个；设置中还可通过「使用模式」一键切换全部打开、全部关闭或只保留部分菜单。":
+      "Slides out from the left / right screen edge with Image basket, Text notes, Recording roll, Color history, Collage, Region capture, Screen recording, Replay, Color picker and Settings, each toggleable; clicking Replay pops up 10 s / 30 s / 1 min choices beside the button; show and hide delays are adjustable, sharing a side with the Launch menu asks for confirmation and turns the other one off, and Usage mode in Settings switches all on, all off or only some menus in one click.",
+    "选好窗口或区域就能开录，支持延时倒数与回溯录制；悬浮控制条随时暂停、停止；画面和声音直接写成 MP4，录完就能发。":
+      "Pick a window or area and start recording, with a delayed countdown and Replay; the floating bar pauses or stops at any time, and video and audio are written straight to MP4, ready to share.",
+    "支持 0~10 秒延时录制：开始前屏幕中央大数字倒数，按 Esc 或再次按录屏热键可取消":
+      "0–10 s delayed recording: a large countdown appears in the center before starting; press Esc or the record hotkey again to cancel",
+    "回溯录制：在设置中开启后后台保留最近 1 分钟画面与声音，快捷菜单或托盘选择 10 秒 / 30 秒 / 1 分钟即可保存":
+      "Replay: once enabled in Settings, the last minute of screen and audio is kept in the background; pick 10 s / 30 s / 1 min from the Quick menu or tray to save",
+    "回溯录制怎么用？": "How do I use Replay?",
+    "先在「设置 → 录屏」开启「回溯录制」（默认关闭），软件会在后台保留最近 1 分钟的画面与声音。点击快捷菜单的「回溯录制」或托盘「工具栏 → 回溯录制」，选择 10 秒 / 30 秒 / 1 分钟即可保存对应时长的片段；录制时长不足时直接保存已有内容，不弹系统通知。":
+      "Enable Replay under Settings → Recording first (off by default); LumoDock then keeps the last minute of screen and audio in the background. Click Replay in the Quick menu or tray Tools → Replay and choose 10 s / 30 s / 1 min to save that recent duration; if less footage is buffered, whatever is available is saved, with no system notifications.",
+    "怎么只保留挂绳或只保留某一个菜单？": "How do I keep only the rope or one menu?",
+    "在「设置 → 功能 → 通用 → 使用模式」中可以直接选择全部打开、全部关闭，或只打开挂绳 / 快捷菜单 / 启动菜单及任意两两组合，一键同步各菜单开关；同时打开快捷菜单和启动菜单时会自动处理同侧冲突。":
+      "Under Settings → Features → General → Usage mode you can pick All on, All off, Rope only, Quick menu only, Launch menu only, or any two of them to sync every menu switch in one click; opening both side menus resolves same-side conflicts automatically.",
+    "绳子贴在屏幕顶部边缘，平时隐藏，左右两端各有一枚图钉。鼠标移到上边缘时展开，离开后自动收起，也可以通过托盘菜单的":
+      "The rope sits at the top edge of the screen, hidden by default, with a pin on each end. Move the pointer to the top edge to expand it and leave to retract it; you can also toggle it from the tray menu's",
+    "手动切换。即使软件内的面板窗口打开，挂绳与快捷菜单也不会保持展开，仍按各自的收起延迟自动收回。全屏程序运行时，挂绳同样可以从屏幕顶边唤醒并保持展开，与快捷菜单、启动菜单的唤醒逻辑一致。":
+      "item. Even when in-app panels are open, the rope and Quick menu do not stay expanded and still auto-hide by their own hide delays. While a full-screen app is running, the rope can also be woken from the top edge and stays visible, matching the Quick menu and Launch menu wake logic.",
+    "工具条上的「延时录制」步进器可设置 0~10 秒延时（默认 3 秒），「设置 → 录屏 → 延时录制」也可用加减或手动输入调整，超出 0~10 秒会弹窗提示并恢复原值；两处保持同步。设置延时后点击开始，屏幕中央会显示半透明圆底的大数字倒数，不拦截鼠标、不抢焦点，按":
+      "The Delay stepper on the toolbar sets a 0–10 s delay (default 3 s); Settings → Recording → Delay also accepts minus / plus or manual input, and out-of-range values show a warning and restore the previous value; both stay in sync. After setting a delay, clicking start shows a large countdown on a translucent circle in the center of the screen without blocking the mouse or stealing focus; press",
+    "或再次按录屏热键可取消，倒数结束后才真正开始录制。":
+      "or press the record hotkey again to cancel; recording starts when the countdown ends.",
+    "回溯录制": "Replay",
+    "「设置 → 录屏 → 回溯录制」开关默认关闭；开启后软件在后台持续保留最近 1 分钟的画面与声音（系统声音与麦克风混合），平时不写盘。":
+      "The Replay switch under Settings → Recording is off by default; once enabled, LumoDock keeps the last minute of screen and audio (system audio mixed with microphone) in memory without writing to disk.",
+    "点击快捷菜单的「回溯录制」会在按钮旁弹出时长选择卡片，提供 10 秒 / 30 秒 / 1 分钟三档":
+      "Clicking Replay in the Quick menu pops up a duration card beside the button with 10 s / 30 s / 1 min choices",
+    "托盘右键菜单「工具栏 → 回溯录制」提供相同的 10 秒 / 30 秒 / 1 分钟子菜单，样式沿用托盘菜单":
+      "The tray context menu's Tools → Replay provides the same 10 s / 30 s / 1 min submenu in the native tray style",
+    "选择时长后，软件会把最近对应时长的缓冲编码为 MP4 保存到录像目录（文件名":
+      "After choosing a duration, the recent buffer of that length is encoded to an MP4 in the recordings folder (file name",
+    "回溯_yyyyMMdd_HHmmss.mp4": "Replay_yyyyMMdd_HHmmss.mp4",
+    "）；录制时长不足时直接保存已有内容，不会失败": "); if less footage is buffered, whatever is available is saved without failing",
+    "保存完成后自动刷新录屏胶卷与挂绳角标，并参与自动清理；回溯录制不弹出系统通知，错误写入":
+      "Saving refreshes the Recording roll and rope badge and participates in auto-clean; Replay shows no system notifications and writes errors to",
+    "data/error.log": "data/error.log",
+    "未开启回溯录制时点击快捷菜单或托盘入口，会弹窗提示先在「设置 → 录屏」中开启":
+      "Clicking the Quick menu or tray entry while Replay is off shows a dialog asking to enable it under Settings → Recording",
+    "快捷菜单显示项支持单独开关「回溯录制」": "The Quick menu item list lets Replay be toggled individually",
+    "入口包含图片篮子、文字笔记、录屏胶卷、取色记录、拼图、区域截图、录屏、回溯录制、取色器与设置，可逐项开关或一键切换默认显示 / 自定义 / 全部隐藏":
+      "Entries include Image basket, Text notes, Recording roll, Color history, Collage, Region capture, Screen recording, Replay, Color picker and Settings, each toggleable or switched between Default / Custom / Hide all in one click",
+    "点击「回溯录制」会在按钮旁弹出 10 秒 / 30 秒 / 1 分钟选择卡片，保存对应时长的回溯片段；回溯录制未开启时点击会弹窗提示先在「设置 → 录屏」中开启":
+      "Clicking Replay pops up a 10 s / 30 s / 1 min card beside the button to save that recent clip; clicking it while Replay is off shows a dialog asking to enable it under Settings → Recording",
+    "「设置 → 功能 → 通用 → 使用模式」可一键切换全部打开 / 全部关闭或只保留部分菜单":
+      "Settings → Features → General → Usage mode switches All on / All off or keeps only some menus in one click",
+    "挂绳图片总开关（开关旁注明「启用和关闭挂绳功能」）；关闭后只不挂图，挂绳本身与顶部弹出照常。下方「新图片自动上绳」和「鼠标指向图片时预览」会变灰禁用，但不会连带改写它们原先的开关值":
+      "Master switch for rope images (labelled Enable or disable the rope beside the switch); when off only hanging is disabled and the rope and top-edge pop-up still work. New images auto-hang and Preview images on hover below turn grey and disabled without changing their saved values",
+    "一级为「默认显示 / 自定义 / 全部隐藏」；二级包含图片篮子 / 文字笔记 / 录屏胶卷 / 取色记录 / 拼图 / 区域截图 / 录屏 / 回溯录制 / 取色器 / 设置，可逐项开关":
+      "Top level offers Default / Custom / Hide all; sub-items include Image basket / Text notes / Recording roll / Color history / Collage / Region capture / Screen recording / Replay / Color picker / Settings, each toggleable",
+    "使用模式": "Usage mode",
+    "下拉选择（样式与拼图方式一致）：全部打开 / 全部关闭 / 只打开挂绳 / 只打开快捷菜单 / 只打开启动菜单 / 打开挂绳和快捷菜单 / 打开挂绳和启动菜单 / 打开快捷菜单和启动菜单；一键同步挂绳自动弹出、快捷菜单与启动菜单的位置开关，同时打开两个侧边菜单时自动处理同侧冲突":
+      "Dropdown (styled like the Collage layout picker): All on / All off / Rope only / Quick menu only / Launch menu only / Rope + Quick menu / Rope + Launch menu / Quick menu + Launch menu; syncs the rope auto-popup, Quick menu and Launch menu position switches in one click and resolves same-side conflicts when both side menus are opened",
+    "延时录制": "Delay",
+    "开始录制前在屏幕中央显示大数字倒数，默认 3 秒，范围 0~10 秒；步进器支持手动输入与加减，超出范围弹窗提示并恢复原值，与选区工具条同步":
+      "Shows a large countdown in the center of the screen before recording starts; default 3 s, range 0–10 s; the stepper accepts manual input and minus / plus, out-of-range values show a warning and restore the previous value, and it stays in sync with the selection toolbar",
+    "默认关闭；开启后在后台保留最近 1 分钟的画面与声音，通过快捷菜单或托盘「工具栏 → 回溯录制」选择 10 秒 / 30 秒 / 1 分钟保存为 MP4":
+      "Off by default; when enabled, keeps the last minute of screen and audio in the background; pick 10 s / 30 s / 1 min from the Quick menu or tray Tools → Replay to save an MP4",
+    "延时录制与回溯录制": "Delayed & replay recording",
+    "录屏选区工具条与「设置 → 录屏」新增延时录制（0~10 秒，默认 3 秒），步进器支持手动输入与加减，超出范围弹窗提示":
+      "The recording selection toolbar and Settings → Recording add Delay (0–10 s, default 3 s) with a manual-input minus / plus stepper and an out-of-range warning",
+    "开始录制前屏幕中央显示大数字倒数（不拦截鼠标、不抢焦点），Esc 或再次按录屏热键可取消":
+      "A large countdown appears in the center before recording starts (no mouse blocking, no focus stealing); Esc or the record hotkey again cancels",
+    "「设置 → 录屏」新增回溯录制开关（默认关闭），开启后后台保留最近 1 分钟画面与声音":
+      "Settings → Recording adds a Replay switch (off by default) that keeps the last minute of screen and audio in the background",
+    "快捷菜单新增「回溯录制」，点击后在按钮旁弹出 10 秒 / 30 秒 / 1 分钟选择；托盘「工具栏 → 回溯录制」提供相同时长子菜单":
+      "The Quick menu adds Replay, popping up 10 s / 30 s / 1 min choices beside the button; tray Tools → Replay offers the same duration submenu",
+    "选择时长后保存对应时长的 MP4（": "Choosing a duration saves an MP4 of that recent length (",
+    "），录制时长不足时直接保存已有内容；不弹系统通知": "); if less footage is buffered, whatever is available is saved; no system notifications",
+    "未开启回溯录制时点击入口会弹窗提示先在「设置 → 录屏」中开启":
+      "Clicking the entry while Replay is off shows a dialog asking to enable it under Settings → Recording",
+    "使用模式与挂绳": "Usage modes & rope",
+    "「设置 → 功能 → 通用」在「搜索清空后」下方新增「使用模式」下拉选择，提供全部打开 / 全部关闭 / 只打开挂绳 / 只打开快捷菜单 / 只打开启动菜单 / 打开挂绳和快捷菜单 / 打开挂绳和启动菜单 / 打开快捷菜单和启动菜单":
+      "Settings → Features → General adds a Usage mode dropdown below After clearing search, offering All on / All off / Rope only / Quick menu only / Launch menu only / Rope + Quick menu / Rope + Launch menu / Quick menu + Launch menu",
+    "选择使用模式后同步挂绳自动弹出、快捷菜单与启动菜单的位置开关，自动处理同侧冲突":
+      "Choosing a Usage mode syncs the rope auto-popup, Quick menu and Launch menu position switches and resolves same-side conflicts automatically",
+    "挂绳左右两端补上对称图钉；全屏程序运行时挂绳也能从屏幕顶边唤醒并保持展开，与侧边菜单唤醒逻辑一致":
+      "Symmetric pins added to both ends of the rope; the rope can now be woken from the top edge and stays visible while a full-screen app is running, matching the side menus' wake logic",
+    "挂绳开关旁说明改为「启用和关闭挂绳功能」": "The hint beside the rope switch now reads Enable or disable the rope",
+    "托盘右键菜单「工具栏」新增「回溯录制」子菜单（10 秒 / 30 秒 / 1 分钟）":
+      "The tray context menu's Tools submenu adds a Replay submenu (10 s / 30 s / 1 min)",
+
+    /* ---------- 灵坞 LumoDock 品牌更新 ---------- */
+    "v2.0.0 · GIF 录制 · 回溯录制 · 启动菜单 · 拼图": "v2.0.0 · GIF recording · Replay · Launch menu · Collage",
+    "截图 · 录屏 · GIF · 取色": "Capture · Record · GIF · Color pick",
+    "截图、录屏、GIF、取色，一个桌面坞收好。": "Capture, record, GIF and color picking — one desktop dock for all.",
+    "内置区域截图与标注、长截图、文字识别与翻译、软件内录屏与回溯录制、GIF 动图录制、拼图、桌面取色器，还有图片篮子、文字笔记以及屏幕边缘呼出的快捷菜单与启动菜单：Ctrl + Alt + S 截图、Ctrl + Alt + R 录屏、Ctrl + Alt + 2 录 GIF、Ctrl + Alt + 1 取色。截图与录好的 GIF 统一收进图片篮子或挂到顶部挂绳，鼠标移到屏幕边缘即可呼出工具菜单，离开自动收起。": "Built-in region capture and annotation, long screenshots, OCR and translation, in-app recording and Replay, GIF recording, Collage, desktop color picker, plus the Image basket, Text notes and edge-triggered Quick menu and Launch menu: Ctrl + Alt + S to capture, Ctrl + Alt + R to record, Ctrl + Alt + 2 to record GIF, Ctrl + Alt + 1 to pick color. Captures and GIFs are collected into the Image basket or hung on the top rope; move the pointer to the screen edge to bring up the tool menu and it hides when you leave.",
+    "一个桌面坞，装下截图、录屏与日常小工具": "One desktop dock for capture, recording and everyday tools",
+    "截图标注、长截图、文字识别与翻译、录屏与回溯、GIF 动图、拼图、取色器、图片篮子与文字笔记，再加上快捷菜单与启动菜单，常用工具集中在一个入口。": "Capture and annotation, long screenshots, OCR and translation, screen recording and Replay, GIF recording, Collage, color picker, Image basket and Text notes, plus the Quick menu and Launch menu — everyday tools in one place.",
+    "Ctrl + Alt + R 选择窗口、自定义区域或全屏开始录制，支持 0~10 秒延时录制（开始前屏幕中央大数字倒数）；画面取自系统合成器并优先显卡硬件编码，只编码画面变化的帧，录制时不卡。开启回溯录制后后台保留最近 1 分钟画面与声音，在快捷菜单或托盘选择 10 秒 / 30 秒 / 1 分钟即可保存。控制条支持暂停、取消与停止，录好的视频收进「录屏胶卷」，首帧缩略图一目了然。按 Ctrl + Alt + 2 还可录制 GIF 动图，完成后自动收进图片篮子。": "Ctrl + Alt + R records a window, custom area or full screen, with a 0–10 s delay (a large countdown appears in the center before recording starts); frames come from the system compositor with GPU hardware encoding preferred and only changed frames encoded, so recording stays smooth. With Replay enabled, the last minute of screen and audio is kept in the background and can be saved as 10 s / 30 s / 1 min from the Quick menu or tray. The bar supports pause, cancel and stop, and videos land in the Recording roll with first-frame thumbnails. Press Ctrl + Alt + 2 to record an animated GIF, which is collected into the Image basket when finished.",
+    "自动收集与上绳": "Auto collect & hang",
+    "剪贴板与「屏幕截图」文件夹的新图片自动收集并按内容去重，GIF 录制结果直接进入图片篮子；自动上绳与悬停预览同为「挂绳悬挂图片」的二级开关，父开关关闭时只灰化禁用，不改写原选择。": "New images from the clipboard and the Screenshots folder are collected and de-duplicated by content, and GIF recordings go straight into the Image basket; auto-hang and hover preview are sub-switches of Rope images and turn grey when the master switch is off without changing their saved values.",
+    "顶部挂绳": "Top rope",
+    "挂绳常驻在屏幕顶部边缘，左右两端各有一枚图钉。鼠标移上去自动展开，离开后收起，不占桌面也不挡视线；全屏程序运行时同样可以从顶边唤醒并保持展开。": "The rope lives at the top edge of the screen with a pin on each end. Hover to expand and leave to retract, with no desktop space blocked; it can also be woken from the top edge and stays visible while a full-screen app is running.",
+    "从屏幕左 / 右边缘滑出，集中图片篮子、文字笔记、录屏胶卷、取色记录、拼图、区域截图、录屏、GIF 录制、回溯录制、取色器与设置等入口，可逐项开关；点击「回溯录制」会在按钮旁弹出 10 秒 / 30 秒 / 1 分钟选择；显示与收起延迟可调，与启动菜单占用同一侧时会弹窗确认并自动关闭另一个；设置中还可通过「使用模式」一键切换全部打开、全部关闭或只保留部分菜单。": "Slides out from the left / right screen edge with Image basket, Text notes, Recording roll, Color history, Collage, Region capture, Screen recording, GIF recording, Replay, Color picker and Settings, each toggleable; clicking Replay pops up 10 s / 30 s / 1 min choices beside the button; show and hide delays are adjustable, sharing a side with the Launch menu asks for confirmation and turns the other one off, and Usage mode in Settings switches all on, all off or only some menus in one click.",
+    "暂时不用的图片和录好的 GIF 收进篮子，按文件名搜索、拖框多选、右键复制 / 编辑 / 重命名；双击用内置查看器打开，方向键翻页、滚轮缩放，GIF 动图可直接播放。": "Park unused images and recorded GIFs in the basket: search by name, drag to select, copy / edit / rename from the context menu; double-click to open in the built-in viewer with arrow-key paging, wheel zoom and animated GIF playback.",
+    "GIF 录制保存在哪里？": "Where are GIF recordings saved?",
+    "按 Ctrl + Alt + 2 选择窗口、区域或全屏即可录制 GIF 动图，支持延时倒数、暂停、取消与停止；录好的文件保存在 data/Captures 并自动收进图片篮子，在内置查看器中双击即可播放动画。": "Press Ctrl + Alt + 2 to pick a window, region or the full screen and record an animated GIF, with delay countdown, pause, cancel and stop; the file is saved to data/Captures and collected into the Image basket automatically, and double-clicking it in the built-in viewer plays the animation.",
+    "灵坞由托盘图标常驻运行，界面以屏幕边缘呼出的快捷菜单、启动菜单和顶部的挂绳为主，把截图、录屏、GIF、取色、拼图、图片与文字收集集中在一个桌面坞里。启动后：": "LumoDock runs from the tray and centres on the edge-triggered Quick menu, Launch menu and top rope, bringing capture, recording, GIF, color picking, Collage, image and text collection into one desktop dock. After launch:",
+    "把鼠标移到屏幕左 / 右边缘呼出快捷菜单，移到顶部边缘展开挂绳": "Move the pointer to the left / right screen edge for the Quick menu, or to the top edge to expand the rope",
+    "GIF 录制": "GIF recording",
+    "按 Ctrl + Alt + 2 打开 GIF 选区，选择窗口、自定义区域或全屏后开始录制，同样支持延时倒数、暂停 / 继续、取消与停止。录好的 GIF 动图自动保存到 data/Captures 并收进图片篮子，在内置查看器中双击即可播放动画；图片篮子缩略图会自动跳过开头的空白帧。": "Press Ctrl + Alt + 2 for the GIF selection overlay, then record a window, custom region or the full screen, with the same delay countdown, pause / resume, cancel and stop. The finished animated GIF is saved to data/Captures and collected into the Image basket; double-click it in the built-in viewer to play the animation, and basket thumbnails automatically skip a leading blank frame.",
+    "入口包含图片篮子、文字笔记、录屏胶卷、取色记录、拼图、区域截图、录屏、GIF 录制、回溯录制、取色器与设置，可逐项开关或一键切换默认显示 / 自定义 / 全部隐藏": "Entries include Image basket, Text notes, Recording roll, Color history, Collage, Region capture, Screen recording, GIF recording, Replay, Color picker and Settings, each toggleable or switched between Default / Custom / Hide all in one click",
+    "一级为「默认显示 / 自定义 / 全部隐藏」；二级包含图片篮子 / 文字笔记 / 录屏胶卷 / 取色记录 / 拼图 / 区域截图 / 录屏 / GIF 录制 / 回溯录制 / 取色器 / 设置，可逐项开关": "Top level offers Default / Custom / Hide all; sub-items include Image basket / Text notes / Recording roll / Color history / Collage / Region capture / Screen recording / GIF recording / Replay / Color picker / Settings, each toggleable",
+    "「显示 / 收起挂绳」「区域截图」「录屏」「取色器」与「GIF 录制」的热键都可以自定义：点进输入框，按下新的组合键即可，默认分别为 Ctrl + Alt + T、Ctrl + Alt + S、Ctrl + Alt + R、Ctrl + Alt + 1 与 Ctrl + Alt + 2。": "The hotkeys for Show / hide rope, Region capture, Screen recording, Color picker and GIF recording can all be customised: click the field and press a new combination; defaults are Ctrl + Alt + T, Ctrl + Alt + S, Ctrl + Alt + R, Ctrl + Alt + 1 and Ctrl + Alt + 2.",
+    "前五项可在「设置 → 快捷键」中修改或清空：点进输入框按下新的组合键即可，右侧按钮可清空为「无」；其余是截图工具与内置查看器自带的快捷键，只作展示，不能修改。": "The first five items can be changed or cleared under Settings → Shortcuts: click the field and press a new combination, or clear it to None with the button on the right; the rest are built-in capture and viewer shortcuts shown for reference only.",
+    "开始 / 停止 GIF 录制（默认，可在设置 →「快捷键」中修改）": "Start / stop GIF recording (default; editable under Settings → Shortcuts)",
+
+    /* ---------- v2.0.0 更新 ---------- */
+    "GIF 录制": "GIF recording",
+    "新增 GIF 动图录制：快捷菜单与托盘「工具栏 → GIF 录制」均提供入口，默认热键 Ctrl + Alt + 2，可在「设置 → 快捷键」中修改或清空": "Added GIF recording: available from the Quick menu and tray Tools → GIF recording, with the default hotkey Ctrl + Alt + 2, editable or clearable under Settings → Shortcuts",
+    "支持窗口、自定义区域与全屏录制，复用录屏选区浮层与悬浮控制条，支持延时倒数、暂停 / 继续、取消与停止": "Records a window, custom region or the full screen, reusing the recording selection overlay and floating bar with delay countdown, pause / resume, cancel and stop",
+    "采用帧间透明差分、局部调色板与 LZW 压缩编码为 GIF89a，最长边超过 1280 自动等比缩小": "Encodes GIF89a with inter-frame transparency delta, local palettes and LZW compression, scaling down proportionally when the longest side exceeds 1280",
+    "录好的 GIF 自动保存到 data/Captures 并收进图片篮子；内置查看器支持 GIF 动图播放，图片篮子缩略图自动跳过开头的空白黑帧": "Finished GIFs are saved to data/Captures and collected into the Image basket; the built-in viewer plays animated GIFs, and basket thumbnails skip a leading blank frame",
+    "回溯录制与延时录制": "Replay and delayed recording",
+    "录屏选区工具条与「设置 → 录屏」新增延时录制（0~10 秒，默认 3 秒），步进器支持手动输入与加减，超出范围弹窗提示": "The recording selection toolbar and Settings → Recording add Delay (0–10 s, default 3 s) with a manual-input minus / plus stepper and an out-of-range warning",
+    "开始录制前屏幕中央显示大数字倒数（不拦截鼠标、不抢焦点），Esc 或再次按录屏热键可取消": "A large countdown appears in the center before recording starts (no mouse blocking, no focus stealing); Esc or the record hotkey again cancels",
+    "「设置 → 录屏」新增回溯录制开关（默认关闭），开启后后台保留最近 1 分钟画面与声音": "Settings → Recording adds a Replay switch (off by default) that keeps the last minute of screen and audio in the background",
+    "快捷菜单新增「回溯录制」，点击后在按钮旁弹出 10 秒 / 30 秒 / 1 分钟选择；托盘「工具栏 → 回溯录制」提供相同时长子菜单": "The Quick menu adds Replay, popping up 10 s / 30 s / 1 min choices beside the button; tray Tools → Replay offers the same duration submenu",
+    "选择时长后保存对应时长的 MP4（回溯_yyyyMMdd_HHmmss.mp4），录制时长不足时直接保存已有内容；不弹系统通知": "Choosing a duration saves an MP4 of that recent length (回溯_yyyyMMdd_HHmmss.mp4); if less footage is buffered, whatever is available is saved; no system notifications",
+    "未开启回溯录制时点击入口会弹窗提示先在「设置 → 录屏」中开启": "Clicking the entry while Replay is off shows a dialog asking to enable it under Settings → Recording",
+    "使用模式与挂绳": "Usage modes & rope",
+    "「设置 → 功能 → 通用」在「搜索清空后」下方新增「使用模式」下拉选择，提供全部打开 / 全部关闭 / 只打开挂绳 / 只打开快捷菜单 / 只打开启动菜单 / 打开挂绳和快捷菜单 / 打开挂绳和启动菜单 / 打开快捷菜单和启动菜单": "Settings → Features → General adds a Usage mode dropdown below After clearing search, offering All on / All off / Rope only / Quick menu only / Launch menu only / Rope + Quick menu / Rope + Launch menu / Quick menu + Launch menu",
+    "选择使用模式后同步挂绳自动弹出、快捷菜单与启动菜单的位置开关，自动处理同侧冲突": "Choosing a Usage mode syncs the rope auto-popup, Quick menu and Launch menu position switches and resolves same-side conflicts automatically",
+    "挂绳左右两端补上对称图钉；全屏程序运行时挂绳也能从屏幕顶边唤醒并保持展开，与侧边菜单唤醒逻辑一致": "Symmetric pins added to both ends of the rope; the rope can now be woken from the top edge and stays visible while a full-screen app is running, matching the side menus' wake logic",
+    "挂绳开关旁说明改为「启用和关闭挂绳功能」": "The hint beside the rope switch now reads Enable or disable the rope",
+    "外观与选区界面": "Appearance and selection overlay",
+    "外观页「挂绳样式」改为与使用模式一致的下拉选择，不分组；鼠标悬停在选项上时在右侧显示该样式预览图": "The rope style picker on the Appearance page is now a dropdown matching Usage mode, with no categories; hovering an option shows that style's preview on the right",
+    "修复样式预览图圆角外透出窗口后方背景的问题": "Fixed style preview corners showing the background behind the window due to transparent rounded corners",
+    "录屏与 GIF 录制选区工具条左侧不再显示文字描述与尺寸，选区尺寸改为跟在选区上方提示文字后面": "The recording and GIF selection toolbar no longer shows descriptive text and size on the left; the selection size now follows the hint above the selection",
+    "内置查看器支持 GIF 动图逐帧播放，缩放、平移与切换图片照常可用；动图不提供旋转与编辑": "The built-in viewer plays animated GIFs frame by frame while zoom, pan and image switching keep working; rotation and editing are disabled for animations",
+    "启动菜单启动后预热窗口与图标，消除首次滑出时的卡顿": "The Launch menu prewarms its window and icons after startup, removing the first slide-out delay",
+    "滑出 / 收回动画改为平移静态快照，窗口保持贴边不动，拖动快捷方式到启动菜单时动画更流畅": "Slide-in / hide animations now move a static snapshot while the window stays docked, making animations smoother when dragging shortcuts onto the menu",
+    "品牌与交付": "Branding and deliverables",
+    "软件更名为「灵坞 LumoDock」，版本号升级至 2.0.0；托盘、弹窗、设置页与官网文案同步更新": "Renamed to LumoDock (灵坞) and bumped the version to 2.0.0 across the tray, dialogs, Settings and website",
+    "安装包与压缩包命名调整为 LumoDock-版本号-x64-setup.exe 与 LumoDock-版本号-win64.zip": "Installer and portable archive names are now LumoDock-<version>-x64-setup.exe and LumoDock-<version>-win64.zip",
+    "英文翻译文件更名为 LumoDock_en.ts / LumoDock_en.qm，开机自启注册表值改为 LumoDock 并兼容迁移旧配置": "English translation files are renamed to LumoDock_en.ts / LumoDock_en.qm; the auto-start registry value is now LumoDock with legacy config migration",
   };
 
   var ATTR = {
     "aria-label": {
       "切换外观": "Toggle appearance",
       "界面语言": "Interface language",
-      "图绳 PicRope 图标": "PicRope icon"
+      "灵坞 LumoDock 图标": "LumoDock icon"
     },
     "alt": {
-      "图绳 PicRope 图标": "PicRope icon"
+      "灵坞 LumoDock 图标": "LumoDock icon"
     }
   };
 
   var TITLES = {
-    "图绳 PicRope · 截图、录屏、识字，一个工具收好": "PicRope · Capture, record and recognize in one tool",
-    "图绳 PicRope · 截图随手一放，要用时再取": "PicRope · Screenshots, right where you left them",
-    "使用文档 · 图绳 PicRope": "Documentation · PicRope",
-    "图绳 PicRope · 使用文档": "PicRope · Documentation"
+    "灵坞 LumoDock · 截图、录屏、GIF、取色，一个桌面坞收好": "LumoDock · Capture, record, GIF and color pick in one desktop dock",
+    "灵坞 LumoDock · 截图、录屏、识字，一个工具收好": "LumoDock · Capture, record and recognize in one tool",
+    "灵坞 LumoDock · 截图随手一放，要用时再取": "LumoDock · Screenshots, right where you left them",
+    "使用文档 · 灵坞 LumoDock": "Documentation · LumoDock",
+    "灵坞 LumoDock · 使用文档": "LumoDock · Documentation"
   };
 
   var EXTRA = {
@@ -1285,7 +1431,7 @@
   if (m) { saved = m[1]; try { localStorage.setItem(STORE, saved); } catch (e) {} }
   apply(saved === "en" ? "en" : "zh");
 
-  window.setPicRopeLang = setLang;
+  window.setLumoDockLang = setLang;
 
   var sw = document.querySelector(".lang-switch");
   if (sw) {

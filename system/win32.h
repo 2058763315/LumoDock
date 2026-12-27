@@ -161,6 +161,11 @@ public:
     void unregisterPickerHotkey();
     bool pickerAvailable() const { return pickerOk_; }
 
+    // GIF 录制热键（可在设置中自定义，默认 Ctrl+Alt+2）
+    bool registerGifHotkey(const QString &sequence);
+    void unregisterGifHotkey();
+    bool gifAvailable() const { return gifOk_; }
+
     // 最近一次 RegisterHotKey 失败时的 GetLastError（0 表示成功）
     unsigned lastError() const { return lastErr_; }
 
@@ -169,6 +174,7 @@ signals:
     void captureRequested();
     void recordRequested();
     void pickerRequested();
+    void gifRequested();
     void exitRequested();
 
 private:
@@ -178,9 +184,11 @@ private:
     int  captureId_ = 2;
     int  recordId_ = 3;
     int  pickerId_ = 4;
+    int  gifId_ = 5;
     bool toggleOk_ = false;
     bool captureOk_ = false;
     bool recordOk_ = false;
     bool pickerOk_ = false;
+    bool gifOk_ = false;
     unsigned lastErr_ = 0;
 };

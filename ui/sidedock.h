@@ -26,6 +26,7 @@ public:
     void forceHidden();
     void refreshUiMode();
     void refreshMenuButtons();
+    void setGifRecording(bool on);   // GIF 录制中：入口图标高亮并提示再次点击停止
 
 signals:
     void basketRequested();
@@ -36,7 +37,10 @@ signals:
     void settingsRequested();
     void captureRequested();
     void recordRequested();
+    void gifRequested();
     void colorPickerRequested();
+    void replayRequested(int seconds);      // 选择时长后保存最近 seconds 秒
+    void replayDisabledRequested();         // 回溯录制未开启时点击了入口
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -45,6 +49,7 @@ private:
     void tick();
     void showOnSide(bool left);
     void hideDock();
+    void showReplayPopup();
 
     StateStore *store_;
     QTimer *timer_ = nullptr;
@@ -53,6 +58,7 @@ private:
     bool shown_ = false;
     bool leftSide_ = false;
     bool holdOpen_ = false;
+    bool gifRecording_ = false;
     qint64 awaySince_ = -1;
     qint64 edgeSince_ = -1;
     bool edgeLeft_ = false;

@@ -8,6 +8,7 @@
 #include <QKeyEvent>
 #include <QMessageBox>
 #include <QMouseEvent>
+#include <QMovie>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPolygonF>
@@ -112,10 +113,55 @@ void ImageViewer::showCurrent()
 {
     if (index_ < 0 || index_ >= files_.size()) return;
     currentPath_ = files_.at(index_);
+    if (movie_) {
+        movie_->stop();
+        movie_->deleteLater();
+        movie_ = nullptr;
+    }
+    const bool isGif = QFileInfo(currentPath_).suffix().compare(
+        QStringLiteral("gif"), Qt::CaseInsensitive) == 0;
+    if (isGif) {
+        auto *movie = new QMovie(currentPath_, QByteArray(), this);
+        if (movie->isValid() && movie->frameCount() > 1) {
+            movie->jumpToFrame(0);
+            const QImage first = movie->currentImage();
+            if (!first.isNull()) {
+                movie_ = movie;
+                image_ = first;
+                // 动图逐帧刷新：按当前缩放与平移重新生成显示纹理
+                connect(movie_, &QMovie::frameChanged, this, [this](int){
+                    if (!movie_) return;
+                    const QImage frame = movie_->currentImage();
+                    if (frame.isNull()) return;
+                    image_ = frame;
+                    rebuildDisplay();
+                    update();
+                });
+                resetView();
+                setWindowTitle(QFileInfo(currentPath_).fileName());
+                if (isVisible()) movie_->start();
+                update();
+                return;
+            }
+        }
+        movie->deleteLater();
+    }
     image_ = QImage(currentPath_);
     resetView();
     setWindowTitle(QFileInfo(currentPath_).fileName());
     update();
+}
+
+void ImageViewer::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    if (movie_ && movie_->state() != QMovie::Running) movie_->start();
+}
+
+void ImageViewer::hideEvent(QHideEvent *event)
+{
+    if (movie_) movie_->stop();   // 隐藏 / 最小化时暂停动图，避免后台空耗
+    QWidget::hideEvent(event);
 }
 
 void ImageViewer::resetView()
@@ -137,7 +183,7 @@ void ImageViewer::resetView()
 
 void ImageViewer::rotateImage(int degrees)
 {
-    if (image_.isNull()) return;
+    if (image_.isNull() || movie_) return;
     QTransform transform;
     transform.rotate(degrees);
     QImage rotated = image_.transformed(transform);
@@ -165,7 +211,7 @@ void ImageViewer::rotateImage(int degrees)
 
 void ImageViewer::enterEditMode()
 {
-    if (editing_ || image_.isNull() || currentPath_.isEmpty()) return;
+    if (editing_ || movie_ || image_.isNull() || currentPath_.isEmpty()) return;
     editing_ = true;
     editor_ = new ScreenshotOverlay(store_, image_, this, true);
     const QRectF bg(kShadow, kShadow, width() - 2 * kShadow, height() - 2 * kShadow);
@@ -452,6 +498,9 @@ void ImageViewer::paintEvent(QPaintEvent *)
         p.setBrush(QColor(226, 230, 236));
         p.drawPolygon(head);
     };
+    // GIF 动图不支持旋转与编辑，按钮置灰显示
+    p.save();
+    if (movie_) p.setOpacity(0.35);
     drawRotateButton(rotateLeftRect(), overRotateLeft_, false);
     drawRotateButton(rotateRightRect(), overRotateRight_, true);
 
@@ -470,6 +519,7 @@ void ImageViewer::paintEvent(QPaintEvent *)
         p.drawPolygon(pencil);
         p.drawLine(QPointF(c.x() - 3.4, c.y() + 0.7), QPointF(c.x() - 0.7, c.y() + 3.4));
     }
+    p.restore();
 
     // 底栏
     p.save();
@@ -510,9 +560,9 @@ void ImageViewer::mousePressEvent(QMouseEvent *e)
     if (editing_ || e->button() != Qt::LeftButton) return;
     if (closeRect().contains(e->pos())) { close(); return; }
     if (minimizeRect().contains(e->pos())) { showMinimized(); return; }
-    if (rotateLeftRect().contains(e->pos())) { rotateImage(-90); return; }
-    if (rotateRightRect().contains(e->pos())) { rotateImage(90); return; }
-    if (editRect().contains(e->pos())) { enterEditMode(); return; }
+    if (rotateLeftRect().contains(e->pos())) { if (!movie_) rotateImage(-90); return; }
+    if (rotateRightRect().contains(e->pos())) { if (!movie_) rotateImage(90); return; }
+    if (editRect().contains(e->pos())) { if (!movie_) enterEditMode(); return; }
     if (files_.size() > 1 && prevRect().contains(e->pos())) { step(-1); return; }
     if (files_.size() > 1 && nextRect().contains(e->pos())) { step(1); return; }
 
@@ -541,9 +591,9 @@ void ImageViewer::mouseMoveEvent(QMouseEvent *e)
     const bool nn = files_.size() > 1 && nextRect().contains(e->pos());
     const bool nc = closeRect().contains(e->pos());
     const bool nm = minimizeRect().contains(e->pos());
-    const bool ne = editRect().contains(e->pos());
-    const bool nrr = rotateRightRect().contains(e->pos());
-    const bool nrl = rotateLeftRect().contains(e->pos());
+    const bool ne = !movie_ && editRect().contains(e->pos());
+    const bool nrr = !movie_ && rotateRightRect().contains(e->pos());
+    const bool nrl = !movie_ && rotateLeftRect().contains(e->pos());
     if (np != overPrev_ || nn != overNext_ || nc != overClose_ || nm != overMin_
         || ne != overEdit_ || nrr != overRotateRight_ || nrl != overRotateLeft_) {
         overPrev_ = np;

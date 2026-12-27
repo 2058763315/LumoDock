@@ -1,6 +1,6 @@
 <div align="center">
 
-# qt_PicRope · PicRope (Qt Rebuild)
+# LumoDock (灵坞)
 English | [简体中文](README.md)
 
 [![GitHub release](https://img.shields.io/github/v/release/2058763315/qt_PicRope?label=release)](https://github.com/2058763315/qt_PicRope/releases)
@@ -8,24 +8,19 @@ English | [简体中文](README.md)
 
 </div>
 
-> **Qt secondary-development version**, based on [PicRope](https://github.com/Renly1994/PicRope) by [Renly1994](https://github.com/Renly1994) — a Windows screenshot staging and desktop-pin tool. This repository rebuilds and extends the original **C# / WPF** project in **C++ / Qt Widgets**.
-
-**PicRope (图绳)** is a Windows desktop productivity tool: it gathers screenshots and collected content onto a "rope" along the top edge of the screen and into various panels; move the mouse to the top to expand it, and it collapses when the mouse leaves. Click an image to copy it, then drag it into chat windows, documents or any other target app; double-click to open it in the built-in viewer. It also includes region capture with annotations, long screenshots, OCR and translation, built-in screen recording and the recording roll, collage, desktop color picker and color history, image basket, text notes, clipboard capture, plus edge-docked quick menu and launch menu — handy for writing docs, making tutorials, organizing reference images and everyday desktop work.
+**LumoDock (灵坞)** is a Windows desktop productivity dock: it gathers screenshots, screen recording, GIF recording, color picking, collage and OCR tools into edge-docked Quick and Launch menus and a top rope, ready when you need them and out of the way when you leave. Click an image to copy it, then drag it into chat windows, documents or any other target app; double-click to open it in the built-in viewer (with animated GIF playback). It also includes region capture with annotations, long screenshots, OCR and translation, built-in screen recording (with delayed and replay recording) and the recording roll, GIF recording, collage, desktop color picker and color history, image basket, text notes, clipboard capture, plus the edge-docked quick menu and launch menu — handy for writing docs, making tutorials, organizing reference images and everyday desktop work.
 
 <div align="center">
-<img src="docs/rope-demo.png" alt="PicRope interface preview" width="100%">
+<img src="docs/rope-demo.png" alt="LumoDock interface preview" width="100%">
 </div>
 
 ---
 
-## 1. Origin
+## 1. Positioning
 
-- **Upstream repository (original)**： <https://github.com/Renly1994/PicRope> (Windows screenshot staging and desktop-pin tool, C#/WPF)
-- **This repository (Qt secondary development)**： <https://github.com/2058763315/qt_PicRope>
-- **Positioning**： a Qt secondary-development version of the author's C#/WPF implementation, rewritten in C++17, with UI and interactions aligned to the original and reusing its feature design (screenshot collection, rope, basket, text notes, built-in viewer, tray, multi-monitor, UI language and themes), extended with region capture and annotations, long screenshots, OCR and translation, built-in screen recording, the recording roll, collage, color picker and color history, quick menu and launch menu.
-- Comments at the top of each source file state the mapping to the original module (e.g. `app.h ↔ App.cs DesktopController`, `ui/shelf.h ↔ ShelfWindow`, `core/gallery.h ↔ Gallery`), making it easy to compare against the original design.
+- **Positioning**: **LumoDock (灵坞)** is a Windows desktop productivity dock built with C++17 and Qt 6. It brings screenshot collection, rope staging, image basket, text notes, built-in viewer, tray, multi-monitor support, UI languages and themes together, and extends them with region capture and annotations, long screenshots, OCR and translation, built-in screen recording, the recording roll, GIF recording, collage, color picker and color history, the quick menu and launch menu.
 - The in-app update check is based on this repository's GitHub Releases (`2058763315/qt_PicRope`).
-- **License**： GNU General Public License v3.0; the full text is in `LICENSE.md`.
+- **License**: GNU General Public License v3.0; the full text is in `LICENSE.md`.
 
 ---
 
@@ -40,6 +35,7 @@ English | [简体中文](README.md)
   - When there are many cards they overlap automatically, so the row never exceeds the visible width
   - Show delay: Immediate / 0.2 / 0.3 (default) / 0.5 / 0.8 s
   - Hide delay: Immediate / 0.3 / 0.8 / 1.2 / 1.5 s / Never
+  - Symmetric pins on both ends of the rope; it can be woken from the top edge and stays visible even while a full-screen app is running, matching the Quick menu and Launch menu logic
 
 - **Copy & drag**
   - Click an image to copy it; drag it into a chat box, document or other target app (drag copies only)
@@ -58,7 +54,7 @@ English | [简体中文](README.md)
   - Right-click: rename, show in folder, copy to clipboard, open with the system editor, hang on / take off the rope, delete
 
 - **Text notes**
-  - Collects clipboard text (called "text envelope" in the original)
+  - Collects clipboard text
   - Supports search, full-text view, copy and multi-delete
   - Favorite / unfavorite (batch on selection) and a favorites-only mode, with yellow star markers
   - Keeps original line breaks and indentation; collecting identical text again removes the old entry and adds a new one at the top
@@ -83,7 +79,8 @@ English | [简体中文](README.md)
 
 - **Quick menu**
   - Slides out when the pointer reaches the left or right screen edge
-  - Nine entries: Image basket, Text notes, Recording roll, Color history, Collage, Region capture, Screen recording, Color picker and Settings
+  - Eleven entries: Image basket, Text notes, Recording roll, Color history, Collage, Region capture, Screen recording, GIF recording, Replay, Color picker and Settings
+  - Clicking Replay pops up a 10 s / 30 s / 1 min duration picker beside the button and saves the matching recent clip
   - Visible items can be toggled under Settings → Features → Quick menu, with Default / Custom / Hide all modes
   - Position: Left / Right / Both / Off, with separate show and hide delays
 
@@ -100,20 +97,22 @@ English | [简体中文](README.md)
   - Opened from the tray "Settings…", centered on screen, in a two-column layout
   - Eight independent pages in the left navigation: Features / Recording / Text tools / Shortcuts / Appearance / Data / Other / About, each scrolling separately
   - The Features page is grouped into General / Rope / Quick menu / Launch menu / Clipboard / Auto cleanup, each with its own title and card
+  - The General group contains launch at login, UI language, text rendering, after clearing search, and a Usage mode dropdown (All on / All off / Rope only / Quick menu only / Launch menu only / Rope + Quick menu / Rope + Launch menu / Quick menu + Launch menu)
   - The Quick menu group contains visible items, position, show delay and hide delay
   - The Launch menu group contains position, show delay, hide delay, icon size and a one-click Remove all shortcuts action
-  - Recording page: fps, quality, mouse cursor, system audio, microphone device and save folder
+  - Recording page: fps, quality, mouse cursor, system audio, microphone device, Delay (0–10 s, default 3 s), Replay switch and save folder
   - Text tools page: recognition language and translation provider
-  - Shortcuts page: lists all shortcuts, and the rope / region capture / recording / color picker hotkeys can be edited or cleared
-  - About page: project link
+  - Shortcuts page: lists all shortcuts, and the rope / region capture / recording / color picker / GIF recording hotkeys can be edited or cleared; built-in screenshot-tool and viewer shortcuts are read-only
+  - About page: auto check for updates switch, current version with Check for updates, and the project link
 
-- **UI language**: follow system (default) / Simplified Chinese / English; follow system picks Chinese for Chinese locales and English otherwise, applied by an automatic restart; English strings are loaded from Qt translation files (`translations/PicRope_en.qm`).
+- **UI language**: follow system (default) / Simplified Chinese / English; follow system picks Chinese for Chinese locales and English otherwise, applied by an automatic restart; English strings are loaded from Qt translation files (`translations/LumoDock_en.qm`).
 
-- **Custom hotkeys**: show/hide rope (`Ctrl+Alt+T`), region capture (`Ctrl+Alt+S`), recording (`Ctrl+Alt+R`) and color picker (`Ctrl+Alt+1`) can be edited or cleared; failed registration is reported and rolled back automatically.
+- **Custom hotkeys**: show/hide rope (`Ctrl+Alt+T`), region capture (`Ctrl+Alt+S`), recording (`Ctrl+Alt+R`), color picker (`Ctrl+Alt+1`) and GIF recording (`Ctrl+Alt+2`) can be edited or cleared; failed registration is reported and rolled back automatically.
 
 - **Appearance tuning**
   - Theme: follow system / light / dark, applied immediately; every window and tray menu adapts to dark
   - Accent color: 6 presets, or expand "Custom" to adjust hue / saturation / brightness — applied and saved live, syncing buttons, selected items, the settings sidebar and the tray menu
+  - Rope style: five themes — Classic Silver / Linen / Porcelain / Soft Color / Graphite — picked from a dropdown with hover previews
   - Text rendering: smooth / sharp
   - Card size small / medium / large and rope opacity 20%–100% — segmented choices, applied immediately
 
@@ -160,8 +159,11 @@ English | [简体中文](README.md)
   - Records system audio (WASAPI speaker loopback, following the default playback device) and microphone, mixed into one AAC track
   - The floating bar offers elapsed time, pause / resume, cancel (discards and deletes the recording) and stop; neither the bar nor the frame is captured
   - Cancelling, success and failure raise no system notifications or tray balloons, while failures still show an error dialog
+  - **Delayed recording**: both the selection toolbar and Settings → Recording set a 0–10 s delay (default 3 s; the stepper accepts manual input and minus / plus, out-of-range values show a warning); a large countdown appears in the center of the screen without blocking the mouse or stealing focus, and Esc or the record hotkey cancels it
+  - **Replay recording**: off by default; enable it under Settings → Recording to keep the last minute of screen and audio in memory (12 fps, max side 1920, nothing written to disk); choose 10 s / 30 s / 1 min from the Quick menu popup or tray Tools → Replay to save an MP4 of that recent duration (`Replay_yyyyMMdd_HHmmss.mp4`), saving whatever is available if the buffer is shorter; no system notifications, errors go to `data/error.log`; clicking the entry while off shows a dialog asking to enable it under Settings → Recording
+  - **GIF recording**: default hotkey `Ctrl+Alt+2` (also in the Quick menu and tray Tools → GIF recording); pick a window / region / full screen, with delay countdown, pause / resume, cancel and stop; encoded as GIF89a with inter-frame transparency delta and local palettes, scaled down when the longest side exceeds 1280, then saved to `data/Captures` and collected into the Image basket, with animated playback in the built-in viewer
 
-- **Tray control**: Show/hide, Image basket…, Text notes…, Recording roll…, Color history…, auto pop-up rope, clipboard image/text collection, auto-hang, Settings…, More (Region capture… / Start recording… / Open collection folder / Clear the rope keeping files), Tools (Collage / Color picker), Exit.
+- **Tray control**: Show/hide, Image basket…, Text notes…, Recording roll…, Color history…, auto pop-up rope, clipboard image/text collection, auto-hang, Settings…, More (Region capture… / Start recording… / Open collection folder / Clear the rope keeping files), Tools (Collage / Color picker / GIF recording / Replay submenu: 10 s / 30 s / 1 min), Exit LumoDock.
 
 - **Multi-monitor**: monitor selection (follow mouse or fixed), panels shown on the monitor under the cursor, auto-collapse at the top, click-through.
 
@@ -172,7 +174,7 @@ English | [简体中文](README.md)
 ### 3.1 Directory layout
 
 ```
-qt_PicRope/
+LumoDock/
 ├── main.cpp              Entry: font (system size +2px), single-instance lock, state loading,
 │                         UI translation by setting, light/dark mode init, start controller
 ├── app.h / app.cpp       Desktop controller (AppController): assembles modules, handles
@@ -190,8 +192,8 @@ qt_PicRope/
 ├── core/                 Core business logic
 │   ├── state.h/.cpp      State persistence: settings, UI language, light/dark mode, accent color,
 │   │                     text rendering, card size, opacity, show/hide delays, search-clearing behavior,
-│   │                     global hotkeys (rope / capture / record / picker), recording options (fps / quality /
-│   │                     cursor / system audio / microphone / save folder), quick-menu visibility and position /
+│   │                     global hotkeys (rope / capture / record / picker / GIF recording), recording options (fps / quality /
+│   │                     cursor / system audio / microphone / save folder / delay / replay switch), quick-menu visibility and position /
 │   │                     delays, launch-menu position / delays / icon size / shortcut order, auto-cleanup switch
 │   │                     and image/text/recording/color-history limits, OCR/translation settings, paths,
 │   │                     favorites and color history in split JSON files under data/
@@ -203,7 +205,9 @@ qt_PicRope/
 │   ├── texts.h/.cpp      Text notes data source and favorite states
 │   ├── capture.h/.cpp    Capture pipeline: folder scan, clipboard collection, dedup,
 │   │                     manual import, inbox copy management
-│   ├── recorder.h/.cpp   Screen recording: DXGI Desktop Duplication capture + Media Foundation H.264 / AAC MP4 output
+│   ├── recorder.h/.cpp   Screen recording: DXGI Desktop Duplication capture + Media Foundation H.264 / AAC MP4 output;
+│   │                     GifRecorder GIF capture, ReplayBuffer keeps the last minute in memory and encodes an MP4 on save
+│   ├── gifencoder.h/.cpp GIF89a encoder: inter-frame transparency delta, median-cut local palettes and LZW compression
 │   ├── translate.h/.cpp  Online translation: built-in Baidu Translate and DeepL API (per-provider credentials, chunked requests)
 │   └── updater.h/.cpp    Update check: request latest GitHub release, version compare,
 │                         download installer (Qt Network)
@@ -216,7 +220,8 @@ qt_PicRope/
 │   │                     context menu, drag
 │   ├── viewer.h/.cpp     Built-in viewer: ←/→ browsing, wheel zoom, 0 to reset, drag pan
 │   ├── panels.h/.cpp     Image basket + text notes + recording roll + color history + collage (rounded panels, favorites modes, thumbnails, three-column color cards, regular and artistic collages)
-│   ├── record.h/.cpp     Recording UI: selection toolbar (window / region / full screen, audio toggles), floating bar, recording frame
+│   ├── record.h/.cpp     Recording UI: selection toolbar (window / region / full screen, audio toggles, delay),
+│   │                     center-screen countdown (RecordCountdown), floating bar, recording frame
 │   ├── texttools.h/.cpp  OCR and translation result window (original / translation side by side)
 │   ├── settings.h/.cpp   Settings: Features / Recording / Text tools / Shortcuts / Appearance / Data / Other / About
 │   │                     as eight independent pages (left navigation, separate scrolling per page; Features page grouped into cards)
@@ -224,7 +229,7 @@ qt_PicRope/
 │   │                     eight-handle free resizing / rotation / dragging, three-axis long screenshots, editor canvas, OCR/translation, pinning
 │   ├── colorpicker.h/.cpp Desktop color picker and draggable result card
 │   ├── dialog.h/.cpp     Unified themed dialogs (information / warning / confirmation / text input / file selection)
-│   ├── sidedock.h/.cpp   Quick menu sliding out from the left/right screen edge
+│   ├── sidedock.h/.cpp   Quick menu sliding out from the left/right screen edge (with Replay 10 s / 30 s / 1 min popup)
 │   ├── launchdock.h/.cpp Launch menu sliding out from the left/right screen edge (grid, drag-and-drop add, right-click remove, long-press reorder, icon size)
 │   └── tray.h/.cpp       System tray menu and switches
 ├── tests/                Long-screenshot stitching and state-split tests (standalone .pro and test sources)
@@ -233,19 +238,24 @@ qt_PicRope/
 │   ├── guide.html        User guide: installer/portable, operations
 │   ├── style.css         Site styles
 │   ├── site.js           Page interactions
-│   └── i18n.js           Chinese/English copy and language switch
-├── update-log/           Release notes per version (v1.0.0 – v1.2.1, Chinese and English)
+│   ├── i18n.js           Chinese/English copy and language switch
+│   ├── app.png           Site icon and header logo
+│   └── rope-demo.png     Interface preview image (used at the top of the README)
+├── update-log/           Release notes per version (v1.0.0 – v2.0.0, Chinese and English)
 ├── build.bat             Release build script (lrelease + qmake + mingw32-make)
+├── installer.bat         One-click packaging with installer (runs package.ps1 -Installer)
 ├── package.ps1           Packaging script (installer and portable build)
-├── installer/            Installer build scripts (NSIS)
+├── installer/            Installer build script (Inno Setup 6)
+│   ├── LumoDock.iss      Installer script: wizard, desktop icon, auto-start, install path selection
+│   └── languages/Chinese.isl Chinese wizard language file
 ├── LICENSE.md            License (GNU GPL v3.0)
 ├── resources.qrc         Resource manifest (app.ico)
-├── app.ico               Application icon
+├── app.ico               Application icon (multi-size ICO: 16 / 20 / 24 / 32 / 40 / 48 / 64 / 128 / 256)
+├── app.png               Icon source (256×256 PNG, used to generate the multi-size app.ico)
 ├── translations/         UI translations (Qt Linguist project)
-│   ├── PicRope_en.ts     English translation source
-│   ├── PicRope_en.qm     Compiled translation loaded at runtime
-│   └── qtbase_zh_CN.qm   Qt base-module Chinese translation (copied next to the binary for standard buttons)
-└── qt_PicRope.pro        qmake project file (core/gui/widgets/network, TRANSLATIONS, .qm copy)
+│   ├── LumoDock_en.ts    English translation source
+│   └── LumoDock_en.qm    Compiled translation loaded at runtime
+└── qt_PicRope.pro        qmake project file (core/gui/widgets/network, RC_ICONS, TRANSLATIONS, .qm copy)
 ```
 
 ### 3.2 Three-layer architecture
@@ -259,23 +269,25 @@ qt_PicRope/
 ### 3.3 Key design points
 
 - **Shared item model**：`Gallery` uses `QSharedPointer<CaptureItem>` so the "rope" and "collected" lists share the same objects; cards and the built-in viewer can safely extend an item's lifetime, avoiding dangling pointers.
-- **Clipboard echo prevention**：images written back to the clipboard carry a "PicRope own format" marker, so the collector skips its own writes; a pixel fingerprint (sampled SHA-256) is used for image deduplication.
+- **Clipboard echo prevention**：images written back to the clipboard carry a "LumoDock own format" marker, so the collector skips its own writes; a pixel fingerprint (sampled SHA-256) is used for image deduplication.
 - **Atomic persistence**: settings, text notes, image paths, recording paths and color history are stored separately in `config.json`, `texts.json`, `image_paths.json`, `recording_paths.json` and `color_history.json` with atomic `QSaveFile` writes; legacy `state.json` migrates automatically on first launch.
 - **Card overlap layout**：the rope lays cards out with overlap as needed within the container width (each card advances by a bounded distance), so the whole row fits the visible width without horizontal scrolling; changing card size recomputes the rope height.
 - **Built-in viewer**：`ImageViewer` is a fixed-size window that browses images in the same folder in order, zooms with the wheel, resets with `0`, pans when zoomed, and shows the file name, zoom and index in its bottom bar.
 - **Panel pre-creation & multi-monitor placement**: basket, text notes, recording roll and color history are pre-created; only one panel is shown at a time and is positioned on the monitor under the cursor.
 - **Region capture, long screenshots & text tools**: annotations cover rectangle / ellipse / arrow / dashed arrow / line / pen / text / sticker / mosaic and support dragging, rotation, wheel scaling and eight-handle free resizing (rotated-frame aware; text stores independent X/Y stretch). Mosaic offers rectangle / circle / smudge ranges with seven effects, and stickers come from 12 built-ins or "My stickers". Long screenshots offer Vertical / Horizontal / Omnidirectional, target-box completion, UI Automation fallback and a ghost-free zooming editor. The same canvas is reused by `ImageViewer` as an image edit mode that overwrites the original file.
 - **Built-in recording**：`RecordOverlay` picks a window / custom region / full screen with toolbar toggles for system audio and microphone; `Recorder` captures frames on a worker thread through DXGI Desktop Duplication and encodes H.264 / AAC into MP4 via Media Foundation, encoding only changed frames, with WASAPI loopback system audio (following the default playback device) mixed with the microphone into one track; `RecordBar` offers elapsed time, pause/resume, cancel and stop, where cancel silently deletes the recording; the bar and recording frame are excluded via `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`; cancelling, success and failure raise no system notifications or tray balloons.
+- **Delayed & replay recording**: the `RecordOverlay` toolbar and Settings → Recording share `RecordDelaySec` (0–10 s, default 3 s); after clicking start, `RecordCountdown` shows a large translucent countdown in the center of the screen (transparent to mouse input, no focus stealing; Esc or the record hotkey cancels), and encoding starts when it ends. With Replay enabled under Settings → Recording, `ReplayBuffer` keeps the last minute of frames (JPEG, 12 fps, max side 1920) and mixed PCM in memory without writing to disk; choosing 10 s / 30 s / 1 min from the Quick menu popup or tray Tools → Replay crops the buffer to that duration and encodes `Replay_yyyyMMdd_HHmmss.mp4` on a worker thread, saving whatever is available if the buffer is shorter; Replay raises no system notifications, logs errors to `data/error.log`, refreshes the Recording roll and rope badge and participates in auto-clean.
+- **Usage modes**: the Usage mode dropdown under Settings → Features → General (styled like the Collage layout picker) offers eight presets — All on / All off / Rope only / Quick menu only / Launch menu only / Rope + Quick menu / Rope + Launch menu / Quick menu + Launch menu — syncing the rope auto-popup, Quick menu and Launch menu position switches in one click and resolving same-side conflicts when both side menus are opened.
 - **Recording roll**: `RecordingsWindow` scans the recording folder and decodes/caches first-frame thumbnails; favorite paths are stored separately in `recording_paths.json` and removed with the recording.
 - **Collage**: `CollageWindow` manages imported images on the left (file picker, drag-and-drop and drag reordering) and offers Regular (vertical / horizontal / 3×3 / 2×2) and Artistic (large-left / large-top / dual waterfall / circular / framed / diagonal / montage / ring) layouts on the right, opened from a popup picker with vertical as the default; the preview supports dragging individual images and wheel zoom, applied to both copy and save; the image gap uses a manual-input minus/plus stepper; copying to the clipboard renders and encodes on a worker thread, and results can be saved as PNG.
 - **Hover image preview**：pause the pointer over a rope image to show a larger preview below it; the preview is transparent to mouse input, so copying, opening and dragging still work normally. It can be toggled immediately under Settings → Features → Preview images on hover and is stored as `HoverPreview`.
-- **Quick menu and Launch menu**: `SideDock` slides out from the left / right screen edge with nine entries — Image basket / Text notes / Recording roll / Color history / Collage / Region capture / Screen recording / Color picker / Settings — and visible items are configurable; `LaunchDock` arranges shortcuts from `data/LaunchShortcuts` in a grid with no scrollbar and expands columns to the right when one column is full, supporting the bottom + button for picking or dropping shortcuts, right-click removal, long-press drag reordering (persisted in `LaunchDockOrder`), four icon sizes and independent show / hide delays; both menus offer Left / Right / Both / Off positions, defaulting to Launch menu on the left and Quick menu on the right, and a position conflict asks for confirmation and turns the other menu off.
+- **Quick menu and Launch menu**: `SideDock` slides out from the left / right screen edge with eleven entries — Image basket / Text notes / Recording roll / Color history / Collage / Region capture / Screen recording / GIF recording / Replay / Color picker / Settings — and visible items are configurable (Replay opens a 10 s / 30 s / 1 min picker beside the button); `LaunchDock` arranges shortcuts from `data/LaunchShortcuts` in a grid with no scrollbar and expands columns to the right when one column is full, supporting the bottom + button for picking or dropping shortcuts, right-click removal, long-press drag reordering (persisted in `LaunchDockOrder`), four icon sizes and independent show / hide delays; both menus offer Left / Right / Both / Off positions, defaulting to Launch menu on the left and Quick menu on the right, and a position conflict asks for confirmation and turns the other menu off.
 - **Color picker and history**: each confirmed pick stores a unique HEX value in `color_history.json`, merges duplicates at the top, records first/last UTC timestamps and favorites, and defaults to a 500-color auto-clean limit. The three-column panel uses gold bottom-right stars, on-demand scrolling with reserved width, and puts Clear color history under Settings → Data.
 - **Desktop color picker**: open from the quick menu or tray "Tools → Color picker" to capture the desktop at full brightness with a pixel magnifier and complete HEX / RGB values; left-clicking shows a draggable result card at the bottom-right of the current screen with separate Copy HEX and Copy RGB actions, and Esc or right-click cancels. Copied values carry the app's own marker so Text notes does not collect them twice.
-- **Tray Tools menu**: the tray context menu provides a Tools submenu with Collage and Color picker; the More submenu contains Region capture, Start recording, Open collection folder and Clear the rope keeping files.
-- **Custom hotkeys with rollback**: show/hide, capture, recording and color picker shortcuts can be edited or cleared; failed registration rolls back.
+- **Tray Tools menu**: the tray context menu provides a Tools submenu with Collage, Color picker, GIF recording and a Replay submenu (10 s / 30 s / 1 min); the More submenu contains Region capture, Start recording, Open collection folder and Clear the rope keeping files.
+- **Custom hotkeys with rollback**: show/hide, capture, recording, color picker and GIF recording shortcuts can be edited or cleared; failed registration rolls back.
 - **UI language**: the UI language is stored as `Language` in `config.json` (default `system`, following the OS locale); switching it in Settings restarts the app.
-- **Translation APIs**：the API bundled with PicRope is Baidu Translate, with a default appid and secret key (`builtinTranslateAppId` / `builtinTranslateKey` in `state.h`) used automatically when the saved config is empty. Settings → Text tools can switch between Baidu Translate and DeepL; Baidu shows appid and secret key, while DeepL shows an API Key and automatically selects the Free or Pro endpoint from the `:fx` suffix. The note below clearly states that the bundled account is only for Baidu Translate.
+- **Translation APIs**：the API bundled with LumoDock is Baidu Translate, with a default appid and secret key (`builtinTranslateAppId` / `builtinTranslateKey` in `state.h`) used automatically when the saved config is empty. Settings → Text tools can switch between Baidu Translate and DeepL; Baidu shows appid and secret key, while DeepL shows an API Key and automatically selects the Free or Pro endpoint from the `:fx` suffix. The note below clearly states that the bundled account is only for Baidu Translate.
 - **Light/dark mode, accent color & text rendering**：`UiMode` offers follow system / light / dark (follow system reads the Windows app mode); windows, self-drawn cards, menus and all information / warning / confirmation / input / file-selection dialogs use the unified themed UI and pick colors per mode. `Accent` supplies the theme color plus strong / soft-selection / selected-text variants used by buttons, list selection and hover, the settings sidebar, tray menu and dialog buttons, deriving contrast colors for light and dark modes automatically. Both refresh the whole UI immediately when changed in Settings, no restart; text rendering has two levels — "smooth" (default, no hinting + grayscale antialiasing) and "sharp" (full hinting, strokes snapped to pixels) — applied instantly.
 - **Auto cleanup & limits**: image (200), text notes (500), recordings (100) and color history (500) limits; oldest non-favorites are removed first.
 - **Settings layout**：a fixed-size window split into two columns — left navigation switches directly among eight independent Settings pages (Features / Recording / Text tools / Shortcuts / Appearance / Data / Other / About), while the right-side `QStackedWidget` shows one page at a time and each page has its own scroll area; the Features page is grouped into General / Rope / Quick menu / Launch menu / Clipboard / Auto cleanup, each with its own title and card; content-area buttons are self-drawn rounded buttons with unified accent hover / pressed highlights; changing light/dark mode preserves the current page, window position and scroll position.
@@ -293,7 +305,7 @@ qt_PicRope/
 
 - Qt 6 (**Widgets + Network** modules), a C++17 compiler (MSVC or MinGW; MSVC is built with `/utf-8`)
 - Windows 10 / 11 64-bit
-- Building the English UI needs Qt Linguist tools (`lrelease`) to generate `.qm` (a ready-made `PicRope_en.qm` is already included)
+- Building the English UI needs Qt Linguist tools (`lrelease`) to generate `.qm` (a ready-made `LumoDock_en.qm` is already included)
 
 **Build steps**
 
@@ -301,11 +313,16 @@ qt_PicRope/
 # Open qt_PicRope.pro in Qt Creator, pick a kit and build/run; or build from the command line:
 qmake qt_PicRope.pro
 make          # MinGW: mingw32-make; MSVC: nmake / jom
+
+# Or use the one-click scripts (Release + translations + runtime deployment):
+build.bat
+# Package the portable build and generate the installer (requires Inno Setup 6):
+powershell -ExecutionPolicy Bypass -File .\package.ps1 -Installer
 ```
 
 **Translations**
 
-- The English UI is compiled from `translations/PicRope_en.ts` into `PicRope_en.qm` (`lrelease PicRope_en.ts`).
+- The English UI is compiled from `translations/LumoDock_en.ts` into `LumoDock_en.qm` (`lrelease LumoDock_en.ts`).
 - The project configures `TRANSLATIONS` and a post-build copy step: the `.qm` is copied to `translations/` next to the build output and loaded at runtime according to the `Language` setting; without the `.qm` the UI falls back to the default Chinese UI.
 - Qt's base-module `qtbase_zh_CN.qm` is also copied to `translations/` next to the build output, so standard dialog buttons (QMessageBox etc.) show Chinese text.
 
@@ -315,19 +332,20 @@ make          # MinGW: mingw32-make; MSVC: nmake / jom
 - Image inbox：`data/Captures/` next to the program (copies of collected and manually imported images)
 - Recording folder：default `data/Recordings/` (changeable under Settings → Recording)
 - Launch menu shortcuts：`data/LaunchShortcuts/` next to the program (added or removed in the app by dragging / picking)
-- UI translation：`translations/PicRope_en.qm` and `translations/qtbase_zh_CN.qm` next to the program
+- UI translation：`translations/LumoDock_en.qm` and `translations/qtbase_zh_CN.qm` next to the program
 - Error log：`data/error.log` (hotkey registration failures, update errors, etc.)
 
 **Release, website & update**
 
-- Windows installers (`*Setup*.exe`) are published via GitHub Releases; the in-app updater reads that release and launches the installer after download.
+- Windows installers (`LumoDock-<version>-x64-setup.exe`) and portable archives (`LumoDock-<version>-win64.zip`) are published via GitHub Releases; the in-app updater reads that release, downloads the installer and launches it.
 - `docs/` is the accompanying project website (home page + user guide, Chinese/English switch); it is fully static and can be hosted directly, e.g. on GitHub Pages.
 
 **Shortcuts & operations**
 
 - **Show / hide the rope**: default `Ctrl+Alt+T` (changeable in Settings → Shortcuts), or click the tray icon.
 - **Region capture**: `Ctrl + Alt + S` (default, customizable in the app; also available from tray "More → Region capture…"); hovering detects a window, clicking confirms the whole window, and pressing and dragging creates a custom region; includes selection adjustment, annotations (draggable after drawing), undo/redo, long screenshots, OCR and translation, saving, and screen pinning; completed captures go to the clipboard and are collected according to settings.
-- **Recording**: `Ctrl + Alt + R` (default, customizable in the app; also available from tray "More → Start recording…"); pick a window / custom region / full screen to start, and press the hotkey again while recording to stop; the floating bar supports pause/resume, cancel (discards and deletes the recording) and stop, and can be dragged anywhere; the tray item switches to Stop recording while recording.
+- **Recording**: `Ctrl + Alt + R` (default, customizable in the app; also available from tray "More → Start recording…"); pick a window / custom region / full screen to start, and press the hotkey again while recording to stop; the selection toolbar sets a 0–10 s delay with a large countdown in the center of the screen before recording starts; the floating bar supports pause/resume, cancel (discards and deletes the recording) and stop, and can be dragged anywhere; the tray item switches to Stop recording while recording.
+- **Replay recording**: enable Replay first under Settings → Recording (off by default; keeps the last minute in memory); click Replay in the Quick menu and pick 10 s / 30 s / 1 min from the popup, or use tray Tools → Replay with the same durations, to save the recent clip and audio to the recordings folder (`Replay_yyyyMMdd_HHmmss.mp4`); if less footage is buffered, whatever is available is saved.
 - **Open an image**: double-click a card to use the built-in viewer (← / → in the same folder, wheel zoom, `0` to reset, Esc to close, round buttons to rotate ±90°).
 - **Copy / edit**: click to copy; long-press or right-click → "Edit" opens the system default image editor; the pencil button inside the viewer uses the built-in annotation editor and overwrites the original image.
 - **Image basket**: fixed 6 per row; search by name (return to top or keep selection when cleared), favorite/batch-favorite and enter favorites-only mode, right-click rename, open folder, copy to clipboard, open with the system editor, hang/take off the rope, double-click preview, rubber-band or Ctrl/Shift multi-select, delete.
@@ -337,10 +355,10 @@ make          # MinGW: mingw32-make; MSVC: nmake / jom
 - **Color picker and color history**: default `Ctrl + Alt + 1`, also available from the quick menu or tray "Tools → Color picker"; the result card copies HEX / RGB, and the Color history panel shows three-column cards with search, favorites and deletion.
 - **Quick menu and Launch menu**: slide out when the pointer reaches the left / right screen edge; configure the Quick menu's visible items, position and delays under Settings → Features → Quick menu; configure the Launch menu's position, show / hide delays, icon size and Remove all shortcuts under Settings → Features → Launch menu; use the bottom + button to pick or drop shortcuts, right-click to remove and press-and-hold to reorder.
 - **Settings / theme / language**: tray "Settings…" or the gear button on the rope opens eight independent pages (Features / Recording / Text tools / Shortcuts / Appearance / Data / Other / About):
-  - Appearance: light/dark theme (follow system / light / dark), accent color, text rendering, card size / rope opacity / show and hide delays
-  - Features: rope, quick menu, launch menu, search-clear behavior, auto cleanup and the image / text / recording / color-history limits
-  - Recording and Text tools: recording options, recognition language and translation provider
-  - Shortcuts: the rope / region capture / recording / color picker hotkeys can be edited or cleared
-  - Other: UI language
+  - Appearance: light/dark theme (follow system / light / dark), accent color, rope style, card size / rope opacity
+  - Features: General (launch at login, UI language, text rendering, after clearing search, Usage mode), rope, quick menu, launch menu, clipboard, auto cleanup and the image / text / recording / color-history limits
+  - Recording and Text tools: recording options (including Delay and Replay switch), recognition language and translation provider
+  - Shortcuts: the rope / region capture / recording / color picker / GIF recording hotkeys can be edited or cleared
+  - Other: restore default settings
 - **Data management**: Storage scan, async backup/import, data-folder access, clear unrelated images/videos, clear image basket / text notes / recording roll / color history; restore defaults under Other.
-- **Tray management**: Show/hide, Image basket…, Text notes…, Recording roll…, Color history…, collection switches, auto pop-up, auto-hang, Settings…, More (Region capture… / Start recording… / Open collection folder / Clear the rope keeping files), Tools (Collage / Color picker), Exit.
+- **Tray management**: Show/hide, Image basket…, Text notes…, Recording roll…, Color history…, collection switches, auto pop-up, auto-hang, Settings…, More (Region capture… / Start recording… / Open collection folder / Clear the rope keeping files), Tools (Collage / Color picker / GIF recording / Replay with 10 s / 30 s / 1 min submenu), Exit LumoDock.
