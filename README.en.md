@@ -25,7 +25,7 @@ English | [简体中文](README.md)
 ## 1. Positioning
 
 - **Positioning**: **LumoDock (灵坞)** is a Windows desktop productivity dock built with C++17 and Qt 6. It brings screenshot collection, rope staging, image basket, text notes, built-in viewer, tray, multi-monitor support, UI languages and themes together, and extends them with region capture and annotations, long screenshots, OCR and translation, built-in screen recording, the recording roll, GIF recording, collage, color picker and color history, the quick menu and launch menu.
-- The in-app update check is based on this repository's GitHub Releases (`2058763315/qt_PicRope`).
+- The in-app update check is based on this repository's GitHub Releases (`2058763315/LumoDock`).
 - **License**: GNU General Public License v3.0; the full text is in `LICENSE.md`.
 
 ---
