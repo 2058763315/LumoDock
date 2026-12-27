@@ -3755,6 +3755,46 @@ Last %4</translation>
         <source>停止 GIF 录制</source>
         <translation>Stop GIF Recording</translation>
     </message>
+    <message>
+        <source>说明与数据</source>
+        <translation>Details &amp; data</translation>
+    </message>
+    <message>
+        <source>收起</source>
+        <translation>Collapse</translation>
+    </message>
+    <message>
+        <source>0 个</source>
+        <translation>0</translation>
+    </message>
+    <message>
+        <source>%1 个 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>%1 张</source>
+        <translation>%1</translation>
+    </message>
+    <message>
+        <source>%1 条</source>
+        <translation>%1</translation>
+    </message>
+    <message>
+        <source>%1 种</source>
+        <translation>%1</translation>
+    </message>
+    <message>
+        <source>未设置</source>
+        <translation>Not set</translation>
+    </message>
+    <message>
+        <source>已开启</source>
+        <translation>On</translation>
+    </message>
+    <message>
+        <source>未开启</source>
+        <translation>Off</translation>
+    </message>
 </context>
 <context>
     <name>LaunchDock</name>
@@ -3781,6 +3821,10 @@ Last %4</translation>
     <message>
         <source>以下文件无法添加到启动菜单：%1</source>
         <translation>The following files could not be added to the launch menu: %1</translation>
+    </message>
+    <message>
+        <source>在文件夹中显示</source>
+        <translation>Show in Folder</translation>
     </message>
     <message>
         <source>移除</source>

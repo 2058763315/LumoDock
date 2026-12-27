@@ -24,6 +24,7 @@
 #include <QMimeData>
 #include <QPainter>
 #include <QPixmap>
+#include <QProcess>
 #include <QScreen>
 #include <QSet>
 #include <QStandardPaths>
@@ -749,11 +750,19 @@ void LaunchDock::showItemMenu(QToolButton *button, const QString &path, const QP
         + "QMenu::item{padding:6px 26px 6px 14px;border-radius:6px;color:" + UiMode::pick("#2A303A", "#DDE3EE") + ";}"
         + "QMenu::item:selected{background:" + UiMode::pick("#EEF3FB", "#333B4A")
         + ";color:" + UiMode::pick("#12233E", "#CFE0FF") + ";}");
+    QAction *locateAct = menu.addAction(tr("在文件夹中显示"));
+    menu.addSeparator();
     QAction *removeAct = menu.addAction(tr("移除"));
     QAction *chosen = menu.exec(globalPos);
     holdOpen_ = false;
     awaySince_ = -1;
-    if (chosen == removeAct) removeShortcut(path);
+    if (chosen == locateAct) {
+        QProcess::startDetached(QStringLiteral("explorer.exe"),
+                                { QStringLiteral("/select,"),
+                                  QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath()) });
+    } else if (chosen == removeAct) {
+        removeShortcut(path);
+    }
 }
 
 void LaunchDock::beginReorder(QToolButton *button)

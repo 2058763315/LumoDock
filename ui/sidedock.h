@@ -10,6 +10,7 @@
 
 class QTimer;
 class QPropertyAnimation;
+class QVariantAnimation;
 class QToolButton;
 class StateStore;
 class QPaintEvent;
@@ -50,11 +51,18 @@ private:
     void showOnSide(bool left);
     void hideDock();
     void showReplayPopup();
+    void toggleExpanded();
+    void setExpanded(bool on, bool animate);
+    void applyDockWidth(int width);
+    void refreshEntryData();
 
     StateStore *store_;
     QTimer *timer_ = nullptr;
     QPropertyAnimation *anim_ = nullptr;
+    QVariantAnimation *expandAnim_ = nullptr;
+    QToolButton *moreButton_ = nullptr;   // 顶部「⋯」按钮：把菜单向外展开 / 收起
     QVector<QToolButton *> buttons_;
+    bool expanded_ = false;               // 是否已向外展开（显示名称与数据）
     bool shown_ = false;
     bool leftSide_ = false;
     bool holdOpen_ = false;

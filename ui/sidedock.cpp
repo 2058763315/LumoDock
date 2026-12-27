@@ -2,8 +2,11 @@
 
 #include <QCursor>
 #include <QDateTime>
+#include <QDir>
 #include <QEnterEvent>
+#include <QFileInfo>
 #include <QFont>
+#include <QFontMetrics>
 #include <QFrame>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -19,6 +22,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QVariantAnimation>
 #include <cmath>
 #include <functional>
 
@@ -26,6 +30,9 @@
 #include "themes.h"
 
 namespace {
+
+constexpr int kDockCompactWidth = 56;    // 仅图标时的菜单宽度
+constexpr int kDockExpandedWidth = 228;  // 展开后显示名称与数据的宽度
 
 QIcon glyphIcon(const QString &kind, bool accent = false)
 {
@@ -157,9 +164,31 @@ QIcon glyphIcon(const QString &kind, bool accent = false)
         }
         p.drawEllipse(c, 9.5, 9.5);
         p.drawEllipse(c, 3.8, 3.8);
+    } else if (kind == QLatin1String("more")) {
+        // 列表圆点：三行圆点 + 横线，表示展开查看各入口的说明与数据
+        p.setPen(Qt::NoPen);
+        p.setBrush(ink);
+        p.drawEllipse(QPointF(9, 10.5), 2.2, 2.2);
+        p.drawEllipse(QPointF(9, 20.0), 2.2, 2.2);
+        p.drawEllipse(QPointF(9, 29.5), 2.2, 2.2);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(ink, 3.2, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(QPointF(16, 10.5), QPointF(32, 10.5));
+        p.drawLine(QPointF(16, 20.0), QPointF(32, 20.0));
+        p.drawLine(QPointF(16, 29.5), QPointF(27, 29.5));
     }
     pm.setDevicePixelRatio(2.0);
     return QIcon(pm);
+}
+
+QString formatSize(qint64 bytes)
+{
+    if (bytes < 1024) return QStringLiteral("%1 B").arg(bytes);
+    if (bytes < 1024 * 1024)
+        return QStringLiteral("%1 KB").arg(double(bytes) / 1024.0, 0, 'f', 1);
+    if (bytes < 1024LL * 1024 * 1024)
+        return QStringLiteral("%1 MB").arg(double(bytes) / (1024.0 * 1024.0), 0, 'f', 1);
+    return QStringLiteral("%1 GB").arg(double(bytes) / (1024.0 * 1024.0 * 1024.0), 0, 'f', 2);
 }
 
 QString buttonStyle()
@@ -168,12 +197,26 @@ QString buttonStyle()
         "QToolButton{background:transparent;border:none;border-radius:10px;}");
 }
 
-// 快捷菜单按钮：自行绘制悬停/按下背景，避免窗口滑出到光标下方时收不到进入事件而漏掉悬停态
+// 快捷菜单按钮：自行绘制悬停/按下背景，避免窗口滑出到光标下方时收不到进入事件而漏掉悬停态；
+// 菜单展开变宽时在图标右侧绘制名称与数据（变宽过程中文字随宽度自然露出）
 class SideDockButton : public QToolButton
 {
 public:
     explicit SideDockButton(QWidget *parent = nullptr) : QToolButton(parent) {}
 
+    void setLabel(const QString &text) { label_ = text; update(); }
+    void setDataText(const QString &text)
+    {
+        if (data_ == text) return;
+        data_ = text;
+        update();
+    }
+    void setAccent(bool on)
+    {
+        if (accent_ == on) return;
+        accent_ = on;
+        update();
+    }
     void setHovered(bool on)
     {
         if (hovered_ == on) return;
@@ -196,20 +239,53 @@ protected:
         QToolButton::leaveEvent(event);
     }
 
-    void paintEvent(QPaintEvent *event) override
+    void paintEvent(QPaintEvent *) override
     {
-        if (hovered_ || isDown()) {
-            QPainter p(this);
-            p.setRenderHint(QPainter::Antialiasing, true);
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const bool wide = width() > 48;
+        if (accent_ && wide) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(Accent::soft());
+            p.drawRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), 10, 10);
+        } else if (hovered_ || isDown()) {
             p.setPen(Qt::NoPen);
             p.setBrush(QColor(127, 127, 127, isDown() ? 76 : 46));
             p.drawRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), 10, 10);
         }
-        QToolButton::paintEvent(event);
+
+        const QColor ink = accent_ ? Accent::base() : UiMode::color("#3C4654", "#C9D2E2");
+        p.drawPixmap(QPointF(10, (height() - 20) / 2.0), icon().pixmap(QSize(20, 20)));
+        if (!wide || label_.isEmpty()) return;
+
+        QFont f = font();
+        f.setPixelSize(13);
+        f.setWeight(accent_ ? QFont::DemiBold : QFont::Normal);
+        const QFontMetrics fm(f);
+        const int labelX = 38;
+        const int labelW = fm.horizontalAdvance(label_);
+        p.setFont(f);
+        p.setPen(ink);
+        p.drawText(QRectF(labelX, 0, width() - labelX - 6, height()),
+                   Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, label_);
+
+        if (data_.isEmpty()) return;
+        QFont df = font();
+        df.setPixelSize(11);
+        const QFontMetrics dfm(df);
+        const int dataW = dfm.horizontalAdvance(data_);
+        if (width() < labelX + labelW + 12 + dataW + 10) return;   // 宽度不够时先不画，避免与名称重叠
+        p.setFont(df);
+        p.setPen(accent_ ? Accent::base() : UiMode::color("#8A94A6", "#8B95A8"));
+        p.drawText(QRectF(0, 0, width() - 10, height()),
+                   Qt::AlignVCenter | Qt::AlignRight | Qt::TextSingleLine, data_);
     }
 
 private:
     bool hovered_ = false;
+    bool accent_ = false;
+    QString label_;
+    QString data_;
 };
 
 // 回溯录制时长选择弹层：点击快捷菜单的「回溯录制」后贴着按钮弹出
@@ -293,11 +369,26 @@ SideDock::SideDock(StateStore *store, QWidget *parent)
         btn->setIcon(glyphIcon(glyph));
         btn->setToolTip(tip);
         btn->setStyleSheet(buttonStyle());
+        btn->setLabel(tip);
         connect(btn, &QToolButton::clicked, this, [onTrigger]{ onTrigger(); });
         layout->addWidget(btn, 0, Qt::AlignHCenter);
         buttons_.append(btn);
         return btn;
     };
+
+    // 顶部「⋯」按钮：点击后把菜单向外展开，露出各入口名称与当前数据
+    moreButton_ = new SideDockButton(this);
+    moreButton_->setAutoRaise(true);
+    moreButton_->setIconSize(QSize(20, 20));
+    moreButton_->setFixedSize(40, 40);
+    moreButton_->setCursor(Qt::PointingHandCursor);
+    moreButton_->setFocusPolicy(Qt::NoFocus);
+    moreButton_->setIcon(glyphIcon(QStringLiteral("more")));
+    moreButton_->setToolTip(tr("说明与数据"));
+    moreButton_->setStyleSheet(buttonStyle());
+    static_cast<SideDockButton *>(moreButton_)->setLabel(tr("收起"));
+    connect(moreButton_, &QToolButton::clicked, this, &SideDock::toggleExpanded);
+    layout->addWidget(moreButton_, 0, Qt::AlignHCenter);
 
     addButton(QStringLiteral("basket"), tr("图片篮子"), [this]{ emit basketRequested(); });
     addButton(QStringLiteral("texts"), tr("文字笔记"), [this]{ emit textsRequested(); });
@@ -312,12 +403,21 @@ SideDock::SideDock(StateStore *store, QWidget *parent)
     addButton(QStringLiteral("gear"), tr("设置"), [this]{ emit settingsRequested(); });
 
     adjustSize();
-    setFixedSize(56, layout->sizeHint().height());
+    setFixedSize(kDockCompactWidth, layout->sizeHint().height());
     refreshMenuButtons();
 
     anim_ = new QPropertyAnimation(this, "pos", this);
     anim_->setDuration(180);
     anim_->setEasingCurve(QEasingCurve::OutCubic);
+
+    // 展开 / 收起动画：只改宽度（贴边一侧固定，向屏幕内侧展开）
+    expandAnim_ = new QVariantAnimation(this);
+    expandAnim_->setDuration(160);
+    expandAnim_->setEasingCurve(QEasingCurve::OutCubic);
+    connect(expandAnim_, &QVariantAnimation::valueChanged, this, [this](const QVariant &value){
+        applyDockWidth(qRound(kDockCompactWidth
+            + (kDockExpandedWidth - kDockCompactWidth) * value.toReal()));
+    });
 
     timer_ = new QTimer(this);
     timer_->setInterval(50);
@@ -340,8 +440,11 @@ QRect SideDock::dockRect() const
 void SideDock::forceHidden()
 {
     if (anim_) anim_->stop();
+    if (expandAnim_) expandAnim_->stop();
+    expanded_ = false;
     shown_ = false;
     awaySince_ = -1;
+    applyDockWidth(kDockCompactWidth);
     hide();
 }
 
@@ -359,6 +462,12 @@ void SideDock::refreshUiMode()
         const bool gifActive = glyphs.at(i) == QLatin1String("gif") && gifRecording_;
         buttons_.at(i)->setIcon(glyphIcon(glyphs.at(i), replayActive || gifActive));
         buttons_.at(i)->setStyleSheet(buttonStyle());
+        if (auto *dockBtn = static_cast<SideDockButton *>(buttons_.at(i)))
+            dockBtn->setAccent(replayActive || gifActive);
+    }
+    if (moreButton_) {
+        moreButton_->setIcon(glyphIcon(QStringLiteral("more")));
+        moreButton_->setStyleSheet(buttonStyle());
     }
     update();
 }
@@ -383,14 +492,25 @@ void SideDock::refreshMenuButtons()
         replayBtn->setIcon(glyphIcon(QStringLiteral("replay"), s.replayEnabled));
         replayBtn->setToolTip(s.replayEnabled
             ? tr("回溯录制 · 选择时长保存") : tr("回溯录制"));
+        if (auto *dockBtn = static_cast<SideDockButton *>(replayBtn))
+            dockBtn->setAccent(s.replayEnabled);
     }
     // GIF 录制：录制中高亮图标并提示再次点击停止
     if (QToolButton *gifBtn = buttons_.at(7)) {
         gifBtn->setIcon(glyphIcon(QStringLiteral("gif"), gifRecording_));
         gifBtn->setToolTip(gifRecording_ ? tr("停止 GIF 录制") : tr("GIF 录制"));
+        if (auto *dockBtn = static_cast<SideDockButton *>(gifBtn))
+            dockBtn->setAccent(gifRecording_);
     }
-    const int height = count > 0 ? 16 + count * 40 + (count - 1) * 4 : 16;
-    setFixedSize(56, height);
+    refreshEntryData();
+    // 顶部「⋯」按钮固定占一格（40 高 + 4 间距），其下才是可见入口
+    const int dockW = expanded_ ? kDockExpandedWidth : kDockCompactWidth;
+    const int height = 16 + 40 + (count > 0 ? 4 + count * 40 + (count - 1) * 4 : 0);
+    setFixedSize(dockW, height);
+    for (QToolButton *btn : buttons_) {
+        if (btn) btn->setFixedWidth(dockW - 16);
+    }
+    if (moreButton_) moreButton_->setFixedWidth(dockW - 16);
     if (count == 0 && shown_) forceHidden();
     update();
 }
@@ -430,6 +550,12 @@ void SideDock::tick()
         auto *dockBtn = static_cast<SideDockButton *>(btn);
         const bool hover = dockVisible && btn->isVisible()
             && QRect(btn->mapToGlobal(QPoint(0, 0)), btn->size()).contains(cursor);
+        dockBtn->setHovered(hover);
+    }
+    if (moreButton_) {
+        auto *dockBtn = static_cast<SideDockButton *>(moreButton_);
+        const bool hover = dockVisible && moreButton_->isVisible()
+            && QRect(moreButton_->mapToGlobal(QPoint(0, 0)), moreButton_->size()).contains(cursor);
         dockBtn->setHovered(hover);
     }
 
@@ -481,6 +607,9 @@ void SideDock::showOnSide(bool left)
     const QRect avail = screen->availableGeometry();
     screenGeom_ = avail;
     leftSide_ = left;
+    if (expandAnim_) expandAnim_->stop();
+    if (expanded_) { expanded_ = false; applyDockWidth(kDockCompactWidth); }
+    refreshEntryData();
     shown_ = true;
     const int y = avail.top() + (avail.height() - height()) / 2;
     const int targetX = left ? avail.left() : avail.right() - width() + 1;
@@ -491,7 +620,9 @@ void SideDock::showOnSide(bool left)
     raise();
     anim_->disconnect();
     connect(anim_, &QPropertyAnimation::finished, this, [this]{
-        if (!shown_) hide();
+        if (shown_) return;
+        if (expanded_) { expanded_ = false; applyDockWidth(kDockCompactWidth); }
+        hide();
     });
     anim_->setStartValue(QPoint(startX, y));
     anim_->setEndValue(QPoint(targetX, y));
@@ -501,13 +632,17 @@ void SideDock::showOnSide(bool left)
 void SideDock::hideDock()
 {
     if (!shown_) return;
+    if (expandAnim_) expandAnim_->stop();
     shown_ = false;
     awaySince_ = -1;
     const int targetX = leftSide_ ? screenGeom_.left() - width() : screenGeom_.right() + 1;
     anim_->stop();
     anim_->disconnect();
     connect(anim_, &QPropertyAnimation::finished, this, [this]{
-        if (!shown_) hide();
+        if (shown_) return;
+        // 滑出结束后再恢复紧凑宽度，下次滑出仍是仅图标状态
+        if (expanded_) { expanded_ = false; applyDockWidth(kDockCompactWidth); }
+        hide();
     });
     anim_->setStartValue(pos());
     anim_->setEndValue(QPoint(targetX, y()));
@@ -551,4 +686,77 @@ void SideDock::showReplayPopup()
     popup->move(x, y);
     popup->show();
     popup->raise();
+}
+
+void SideDock::toggleExpanded()
+{
+    setExpanded(!expanded_, true);
+}
+
+void SideDock::setExpanded(bool on, bool animate)
+{
+    if (expanded_ == on) return;
+    expanded_ = on;
+    if (expandAnim_) expandAnim_->stop();
+    if (!animate || !shown_) {
+        applyDockWidth(on ? kDockExpandedWidth : kDockCompactWidth);
+        return;
+    }
+    const qreal span = kDockExpandedWidth - kDockCompactWidth;
+    const qreal from = qBound<qreal>(0.0, (width() - kDockCompactWidth) / span, 1.0);
+    expandAnim_->setStartValue(from);
+    expandAnim_->setEndValue(on ? 1.0 : 0.0);
+    expandAnim_->start();
+}
+
+void SideDock::applyDockWidth(int width)
+{
+    setFixedWidth(width);
+    for (QToolButton *btn : buttons_) {
+        if (btn) btn->setFixedWidth(width - 16);
+    }
+    if (moreButton_) moreButton_->setFixedWidth(width - 16);
+    // 贴边一侧保持固定：右侧菜单向左展开，左侧菜单向右展开
+    if (shown_ && !screenGeom_.isEmpty()) {
+        const int x = leftSide_ ? screenGeom_.left() : screenGeom_.right() - width + 1;
+        move(x, y());
+    }
+    update();
+}
+
+void SideDock::refreshEntryData()
+{
+    if (!store_ || buttons_.size() < 11) return;
+    const SavedState &s = store_->state;
+
+    // 录屏胶卷：统计录像目录中的 mp4 数量与占用空间
+    QString recFolder = s.recordFolder;
+    if (recFolder.isEmpty()) recFolder = QDir(store_->root).filePath(QStringLiteral("Recordings"));
+    const QFileInfoList recFiles = QDir(recFolder).entryInfoList(
+        QStringList() << QStringLiteral("*.mp4"), QDir::Files);
+    qint64 recBytes = 0;
+    for (const QFileInfo &fi : recFiles) recBytes += fi.size();
+    const QString recData = recFiles.isEmpty()
+        ? tr("0 个") : tr("%1 个 · %2").arg(recFiles.size()).arg(formatSize(recBytes));
+
+    const QString noHotkey = tr("未设置");
+    auto hotkeyText = [&](const QString &key) { return key.isEmpty() ? noHotkey : key; };
+
+    const QString data[11] = {
+        tr("%1 张").arg(s.collection.size()),
+        tr("%1 条").arg(s.texts.size()),
+        recData,
+        tr("%1 种").arg(s.colorHistory.size()),
+        QString(),
+        hotkeyText(s.captureHotkey),
+        hotkeyText(s.recordHotkey),
+        hotkeyText(s.gifHotkey),
+        s.replayEnabled ? tr("已开启") : tr("未开启"),
+        hotkeyText(s.pickerHotkey),
+        QString(),
+    };
+    for (int i = 0; i < 11; ++i) {
+        if (auto *btn = static_cast<SideDockButton *>(buttons_.at(i)))
+            btn->setDataText(data[i]);
+    }
 }
