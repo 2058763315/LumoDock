@@ -11,8 +11,14 @@
 **灵坞 LumoDock** 是一款 Windows 桌面效率坞：把截图、录屏、GIF 录制、取色、拼图与文字识别等常用工具收进屏幕边缘呼出的快捷菜单、启动菜单和顶部挂绳里，随叫随到、离开自动收起。单击图片即可复制，拖入聊天框、文档等目标应用即可取用；双击用内置查看器放大查看（支持 GIF 动图播放）。软件自带区域截图与标注、长截图、文字识别与翻译、内置录屏（含延时录制与回溯录制）与录屏胶卷、GIF 动图录制、拼图、桌面取色器与取色记录、图片篮子、文字笔记、剪贴板收集，以及屏幕边缘的快捷菜单与启动菜单，适合写文档、做教程、整理参考图与日常桌面效率操作等场景。
 
 <div align="center">
-<img src="docs/rope-demo.png" alt="灵坞 LumoDock 界面预览" width="100%">
+<img src="docs/promo-rope.png" alt="灵坞 LumoDock 挂绳与悬停预览" width="100%">
 </div>
+
+|  |  |
+| :---: | :---: |
+| <img src="docs/promo-dock.png" alt="快捷菜单与启动菜单"><br>快捷菜单与启动菜单 | <img src="docs/promo-capture.png" alt="区域截图与标注"><br>区域截图与标注 |
+| <img src="docs/promo-panels.png" alt="图片篮子、文字笔记与取色记录"><br>图片篮子、文字笔记与取色记录 | <img src="docs/promo-collage.png" alt="拼图"><br>拼图 |
+| <img src="docs/promo-record.png" alt="录屏、GIF 录制与录屏胶卷"><br>录屏、GIF 录制与录屏胶卷 | <img src="docs/promo-settings.png" alt="设置与挂绳样式"><br>设置与挂绳样式 |
 
 ---
 
@@ -234,7 +240,13 @@ LumoDock/
 │   ├── site.js           页面交互
 │   ├── i18n.js           中英文案与语言切换
 │   ├── app.png           站点图标与页眉 Logo
-│   └── rope-demo.png     界面预览图（README 顶部引用）
+│   ├── promo-rope.png    宣传图：挂绳与悬停预览（README 顶部）
+│   ├── promo-dock.png    宣传图：快捷菜单与启动菜单
+│   ├── promo-capture.png 宣传图：区域截图与标注
+│   ├── promo-panels.png  宣传图：图片篮子、文字笔记与取色记录
+│   ├── promo-collage.png 宣传图：拼图
+│   ├── promo-record.png  宣传图：录屏、GIF 录制与录屏胶卷
+│   └── promo-settings.png 宣传图：设置与挂绳样式
 ├── update-log/           各版本发布说明（v1.0.0 ~ v2.0.0，中英文）
 ├── build.bat             发布版构建脚本（lrelease + qmake + mingw32-make）
 ├── installer.bat         一键打包并生成安装包（调用 package.ps1 -Installer）
@@ -249,7 +261,7 @@ LumoDock/
 ├── translations/         界面翻译（Qt Linguist 工程）
 │   ├── LumoDock_en.ts    英文翻译源
 │   └── LumoDock_en.qm    运行时加载的编译后翻译
-└── qt_PicRope.pro        qmake 工程文件（含 core/gui/widgets/network、RC_ICONS、TRANSLATIONS 与 .qm 复制）
+└── LumoDock.pro          qmake 工程文件（含 core/gui/widgets/network、RC_ICONS、TRANSLATIONS 与 .qm 复制）
 ```
 
 ### 3.2 三层架构划分
@@ -304,15 +316,10 @@ LumoDock/
 **构建步骤**
 
 ```bash
-# 用 Qt Creator 打开 qt_PicRope.pro，选择构建套件后直接构建运行；
+# 用 Qt Creator 打开 LumoDock.pro，选择构建套件后直接构建运行；
 # 或在命令行 qmake + make 构建：
-qmake qt_PicRope.pro
+qmake LumoDock.pro
 make          # MinGW：mingw32-make；MSVC：nmake / jom
-
-# 或使用一键脚本（Release + 翻译 + 运行库部署）：
-build.bat
-# 打包绿色版并生成安装包（需安装 Inno Setup 6）：
-powershell -ExecutionPolicy Bypass -File .\package.ps1 -Installer
 ```
 
 **翻译**

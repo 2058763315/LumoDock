@@ -11,8 +11,14 @@ English | [简体中文](README.md)
 **LumoDock (灵坞)** is a Windows desktop productivity dock: it gathers screenshots, screen recording, GIF recording, color picking, collage and OCR tools into edge-docked Quick and Launch menus and a top rope, ready when you need them and out of the way when you leave. Click an image to copy it, then drag it into chat windows, documents or any other target app; double-click to open it in the built-in viewer (with animated GIF playback). It also includes region capture with annotations, long screenshots, OCR and translation, built-in screen recording (with delayed and replay recording) and the recording roll, GIF recording, collage, desktop color picker and color history, image basket, text notes, clipboard capture, plus the edge-docked quick menu and launch menu — handy for writing docs, making tutorials, organizing reference images and everyday desktop work.
 
 <div align="center">
-<img src="docs/rope-demo.png" alt="LumoDock interface preview" width="100%">
+<img src="docs/promo-rope.png" alt="LumoDock rope and hover preview" width="100%">
 </div>
+
+|  |  |
+| :---: | :---: |
+| <img src="docs/promo-dock.png" alt="Quick menu and launch menu"><br>Quick menu and launch menu | <img src="docs/promo-capture.png" alt="Region capture and annotations"><br>Region capture and annotations |
+| <img src="docs/promo-panels.png" alt="Image basket, text notes and color history"><br>Image basket, text notes and color history | <img src="docs/promo-collage.png" alt="Collage"><br>Collage |
+| <img src="docs/promo-record.png" alt="Screen recording, GIF recording and recording roll"><br>Screen recording, GIF recording and recording roll | <img src="docs/promo-settings.png" alt="Settings and rope styles"><br>Settings and rope styles |
 
 ---
 
@@ -240,7 +246,13 @@ LumoDock/
 │   ├── site.js           Page interactions
 │   ├── i18n.js           Chinese/English copy and language switch
 │   ├── app.png           Site icon and header logo
-│   └── rope-demo.png     Interface preview image (used at the top of the README)
+│   ├── promo-rope.png    Promo image: rope and hover preview (top of README)
+│   ├── promo-dock.png    Promo image: quick menu and launch menu
+│   ├── promo-capture.png Promo image: region capture and annotations
+│   ├── promo-panels.png  Promo image: image basket, text notes and color history
+│   ├── promo-collage.png Promo image: collage
+│   ├── promo-record.png  Promo image: screen recording, GIF recording and recording roll
+│   └── promo-settings.png Promo image: settings and rope styles
 ├── update-log/           Release notes per version (v1.0.0 – v2.0.0, Chinese and English)
 ├── build.bat             Release build script (lrelease + qmake + mingw32-make)
 ├── installer.bat         One-click packaging with installer (runs package.ps1 -Installer)
@@ -255,7 +267,7 @@ LumoDock/
 ├── translations/         UI translations (Qt Linguist project)
 │   ├── LumoDock_en.ts    English translation source
 │   └── LumoDock_en.qm    Compiled translation loaded at runtime
-└── qt_PicRope.pro        qmake project file (core/gui/widgets/network, RC_ICONS, TRANSLATIONS, .qm copy)
+└── LumoDock.pro          qmake project file (core/gui/widgets/network, RC_ICONS, TRANSLATIONS, .qm copy)
 ```
 
 ### 3.2 Three-layer architecture
@@ -310,14 +322,9 @@ LumoDock/
 **Build steps**
 
 ```bash
-# Open qt_PicRope.pro in Qt Creator, pick a kit and build/run; or build from the command line:
-qmake qt_PicRope.pro
+# Open LumoDock.pro in Qt Creator, pick a kit and build/run; or build from the command line:
+qmake LumoDock.pro
 make          # MinGW: mingw32-make; MSVC: nmake / jom
-
-# Or use the one-click scripts (Release + translations + runtime deployment):
-build.bat
-# Package the portable build and generate the installer (requires Inno Setup 6):
-powershell -ExecutionPolicy Bypass -File .\package.ps1 -Installer
 ```
 
 **Translations**
