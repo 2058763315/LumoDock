@@ -38,6 +38,7 @@ signals:
     void collectTextClipboardChanged(bool on);
     void autoHangChanged(bool on);
     void settingsRequested();
+    void usageModeRequested(int mode);     // 使用模式：bit0 挂绳 / bit1 快捷菜单 / bit2 启动菜单
     void captureRequested();
     void recordRequested();
     void gifRequested();
@@ -60,6 +61,8 @@ private:
     StateStore *store_;
     QSystemTrayIcon *icon_;
     QMenu *menu_;
+    QMenu *usageMenu_ = nullptr;
+    QActionGroup *usageGroup_ = nullptr;
 
     QAction *actToggle_ = nullptr;
     QAction *actEdge_ = nullptr;

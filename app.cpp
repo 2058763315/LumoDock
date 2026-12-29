@@ -324,6 +324,56 @@ void AppController::connectAll()
     connect(tray_, &TrayController::collageRequested, this, &AppController::onCollage);
     connect(tray_, &TrayController::liveTranslateRequested, this, &AppController::onLiveTranslate);
     connect(tray_, &TrayController::pdfConvertRequested, this, [this]{ onPdfConvert(QStringList()); });
+    connect(tray_, &TrayController::usageModeRequested, this, [this](int mode){
+        // 与「设置 → 功能 → 通用 → 使用模式」保持同一套应用逻辑
+        const bool wantRope = (mode & 1) != 0;
+        const bool wantQuick = (mode & 2) != 0;
+        const bool wantLaunch = (mode & 4) != 0;
+
+        if (wantRope) {
+            if (!store_->state.shelfEnabled) {
+                store_->state.shelfEnabled = true;
+                store_->save();
+                applyHangImages(true);
+                if (basket_) basket_->refresh();
+            }
+            if (!store_->state.edgePopup) {
+                if (shelf_) shelf_->setEdgePopupEnabled(true);
+                store_->state.edgePopup = true;
+                store_->save();
+            }
+        } else if (store_->state.edgePopup) {
+            if (shelf_) shelf_->setEdgePopupEnabled(false);
+            store_->state.edgePopup = false;
+            store_->save();
+        }
+
+        const int oldQuick = store_->state.sideDockSide;
+        const int oldLaunch = store_->state.launchDockSide;
+        int quick = oldQuick;
+        int launch = oldLaunch;
+        if (!wantQuick) quick = 3;
+        else if (quick == 3) quick = 1;
+        if (!wantLaunch) launch = 3;
+        else if (launch == 3) launch = 0;
+        if (wantQuick && wantLaunch) {
+            if (quick == 2) quick = 1;
+            if (launch == 2) launch = 0;
+            auto overlap = [](int a, int b) {
+                if (a == 3 || b == 3) return false;
+                if (a == 2 || b == 2) return true;
+                return a == b;
+            };
+            if (overlap(quick, launch)) launch = quick == 0 ? 1 : 0;
+        }
+        if (quick != oldQuick || launch != oldLaunch) {
+            store_->state.sideDockSide = quick;
+            store_->state.launchDockSide = launch;
+            store_->save();
+        }
+        if (tray_) tray_->refresh();
+        if (settings_) settings_->syncFromState();
+    });
     connect(tray_, &TrayController::openFolderRequested, this, [this]{
         QDir().mkpath(store_->inbox);
         QDesktopServices::openUrl(QUrl::fromLocalFile(store_->inbox));
@@ -718,10 +768,12 @@ void AppController::onSettings()
         connect(settings_, &SettingsDialog::sideDockSideChanged, this, [this](int side){
             store_->state.sideDockSide = side;
             store_->save();
+            if (tray_) tray_->refresh();
         });
         connect(settings_, &SettingsDialog::launchDockSideChanged, this, [this](int side){
             store_->state.launchDockSide = side;
             store_->save();
+            if (tray_) tray_->refresh();
         });
         connect(settings_, &SettingsDialog::launchDockShowDelayChanged, this, [this](int ms){
             store_->state.launchDockShowDelayMs = ms;

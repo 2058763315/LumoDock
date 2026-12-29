@@ -3021,6 +3021,10 @@
         <source>程序目录的 documents 文件夹中未找到 pdf.css，请检查安装文件是否完整，或手动选择 CSS 样式。</source>
         <translation>pdf.css was not found in the documents folder of the application directory. Please check that the installation is complete, or choose a CSS style manually.</translation>
     </message>
+    <message>
+        <source>CSS 样式用于配置转 PDF 时文本、HTML 与 Markdown 的排版格式（字体、字号、颜色、标题与代码块等，Qt 富文本 CSS 子集）；未选择时默认读取程序目录 documents/pdf.css，也可在原文件同目录放置 pdf.css 或点击「选择CSS」指定文件。</source>
+        <translation>CSS style configures the layout of text, HTML and Markdown when converting to PDF (fonts, sizes, colors, headings, code blocks and more, a Qt rich-text CSS subset); when unset it reads documents/pdf.css in the app folder by default, and you can also place pdf.css beside the source file or click Choose CSS to pick a file.</translation>
+    </message>
 </context>
 <context>
     <name>ShelfWindow</name>
@@ -3629,6 +3633,42 @@
     <message>
         <source>转 PDF</source>
         <translation>Convert to PDF</translation>
+    </message>
+    <message>
+        <source>使用模式</source>
+        <translation>Usage mode</translation>
+    </message>
+    <message>
+        <source>全部打开</source>
+        <translation>All on</translation>
+    </message>
+    <message>
+        <source>全部关闭</source>
+        <translation>All off</translation>
+    </message>
+    <message>
+        <source>只打开挂绳</source>
+        <translation>Rope only</translation>
+    </message>
+    <message>
+        <source>只打开快捷菜单</source>
+        <translation>Quick menu only</translation>
+    </message>
+    <message>
+        <source>只打开启动菜单</source>
+        <translation>Launch menu only</translation>
+    </message>
+    <message>
+        <source>打开挂绳和快捷菜单</source>
+        <translation>Rope + Quick menu</translation>
+    </message>
+    <message>
+        <source>打开挂绳和启动菜单</source>
+        <translation>Rope + Launch menu</translation>
+    </message>
+    <message>
+        <source>打开快捷菜单和启动菜单</source>
+        <translation>Quick menu + Launch menu</translation>
     </message>
 </context>
 <context>

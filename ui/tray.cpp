@@ -2,6 +2,7 @@
 
 #include <QMenu>
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QCursor>
 #include <QEvent>
@@ -93,6 +94,31 @@ void TrayController::buildMenu()
     actHang_->setCheckable(true);
     connect(actHang_, &QAction::toggled, this, &TrayController::autoHangChanged);
 
+    // 使用模式：与「设置 → 功能 → 通用 → 使用模式」一致，便于在托盘快速切换
+    usageMenu_ = menu_->addMenu(tr("使用模式"));
+    usageMenu_->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+    usageMenu_->setStyleSheet(menuStyle());
+    usageGroup_ = new QActionGroup(this);
+    usageGroup_->setExclusive(true);
+    auto addUsageMode = [this](const QString &text, int mode) {
+        QAction *act = usageMenu_->addAction(text);
+        act->setCheckable(true);
+        act->setData(mode);
+        usageGroup_->addAction(act);
+        connect(act, &QAction::triggered, this, [this, mode]{ emit usageModeRequested(mode); });
+        return act;
+    };
+    addUsageMode(tr("全部打开"), 7);
+    addUsageMode(tr("全部关闭"), 0);
+    usageMenu_->addSeparator();
+    addUsageMode(tr("只打开挂绳"), 1);
+    addUsageMode(tr("只打开快捷菜单"), 2);
+    addUsageMode(tr("只打开启动菜单"), 4);
+    usageMenu_->addSeparator();
+    addUsageMode(tr("打开挂绳和快捷菜单"), 3);
+    addUsageMode(tr("打开挂绳和启动菜单"), 5);
+    addUsageMode(tr("打开快捷菜单和启动菜单"), 6);
+
     menu_->addSeparator();
     menu_->addAction(tr("设置…"), this, &TrayController::settingsRequested);
 
@@ -133,6 +159,9 @@ void TrayController::buildMenu()
     // 二级菜单改为相对父菜单垂直居中并限制在屏幕内，避免条目增加后一直向下延伸
     const QList<QMenu *> subs = menu_->findChildren<QMenu *>();
     for (QMenu *m : subs) m->installEventFilter(this);
+
+    // 每次弹出托盘菜单前重新同步勾选状态，确保与设置页一致
+    connect(menu_, &QMenu::aboutToShow, this, &TrayController::refresh);
 
     refresh();
 }
@@ -219,4 +248,17 @@ void TrayController::refresh()
 
     // 挂绳不挂图时，「新图片自动上绳」不可用；挂绳本身的显示/收起与顶部弹出不受影响
     if (actHang_) actHang_->setEnabled(store_->state.shelfEnabled);
+
+    // 使用模式勾选状态：与设置页计算方式一致
+    if (usageGroup_) {
+        const bool rope = store_->state.shelfEnabled && store_->state.edgePopup;
+        const bool quick = store_->state.sideDockSide != 3;
+        const bool launch = store_->state.launchDockSide != 3;
+        const int mode = (rope ? 1 : 0) | (quick ? 2 : 0) | (launch ? 4 : 0);
+        const QList<QAction *> acts = usageGroup_->actions();
+        for (QAction *act : acts) {
+            const QSignalBlocker blocker(act);
+            act->setChecked(act->data().toInt() == mode);
+        }
+    }
 }

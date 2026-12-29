@@ -3085,6 +3085,14 @@ void SettingsDialog::buildFileConvert(QVBoxLayout *root)
         });
     }
 
+    // CSS 样式说明：与录屏 / 翻译底部说明一致，放在卡片内左顶格（一级设置左侧对齐）
+    auto *cssHint = new QLabel(
+        tr("CSS 样式用于配置转 PDF 时文本、HTML 与 Markdown 的排版格式（字体、字号、颜色、标题与代码块等，Qt 富文本 CSS 子集）；未选择时默认读取程序目录 documents/pdf.css，也可在原文件同目录放置 pdf.css 或点击「选择CSS」指定文件。"),
+        this);
+    cssHint->setWordWrap(true);
+    cssHint->setStyleSheet(muted);
+    card->addWidget(cssHint);
+
     updateConvertCssDisplay();
 }
 
