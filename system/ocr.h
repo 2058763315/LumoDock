@@ -7,9 +7,19 @@
 
 #include <QImage>
 #include <QObject>
+#include <QRectF>
 #include <QString>
+#include <QVector>
 
 class QProcess;
+class QTimer;
+
+// 识别出的一行文字及其在原图中的像素矩形（用于平铺翻译定位）
+struct OcrTextLine
+{
+    QString text;
+    QRectF rect;
+};
 
 class OcrRunner : public QObject
 {
@@ -23,6 +33,7 @@ public:
 
 signals:
     void finished(const QString &text);
+    void linesRecognized(const QVector<OcrTextLine> &lines, const QString &text);
     void failed(const QString &message);
 
 private:
@@ -35,6 +46,7 @@ private:
     QImage image_;
     int mode_ = 0;            // 0 自动 / 1 中文 / 2 英文
     int stage_ = 0;           // 自动模式下：0 先用中文引擎，1 再用英文引擎
+    qreal scale_ = 1.0;       // 小图放大倍数，坐标需除回原图
     QString imagePath_;
     QString output_;
     QString error_;

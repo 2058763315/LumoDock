@@ -197,6 +197,8 @@ QJsonObject toJson(const SavedState &s)
     o["TranslateAppId"] = s.translateAppId;
     o["TranslateKey"] = s.translateKey;
     o["TranslateDeeplKey"] = s.translateDeeplKey;
+    o["TranslateOverlay"] = s.translateOverlay;
+    o["PdfCssPath"] = s.pdfCssPath;
     o["AutoClean"] = s.autoClean;
     o["ImageLimit"] = s.imageLimit;
     o["TextLimit"] = s.textLimit;
@@ -216,6 +218,8 @@ QJsonObject toJson(const SavedState &s)
     o["RopeShowGif"] = s.ropeShowGif;
     o["RopeShowColorPicker"] = s.ropeShowColorPicker;
     o["RopeShowReplay"] = s.ropeShowReplay;
+    o["RopeShowLiveTranslate"] = s.ropeShowLiveTranslate;
+    o["RopeShowPdf"] = s.ropeShowPdf;
 
     QJsonArray imgs;
     for (const QString &p : s.images) imgs.append(p);
@@ -338,6 +342,8 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.translateKey = o["TranslateKey"].toString();
     if (s.translateKey.trimmed().isEmpty()) s.translateKey = builtinTranslateKey();
     s.translateDeeplKey = o["TranslateDeeplKey"].toString();
+    s.translateOverlay = o["TranslateOverlay"].toBool(false);
+    s.pdfCssPath = o["PdfCssPath"].toString();
     s.autoClean = o["AutoClean"].toBool(false);
     s.imageLimit = qBound(1, o["ImageLimit"].toInt(200), 99999);
     s.textLimit = qBound(1, o["TextLimit"].toInt(500), 99999);
@@ -362,6 +368,8 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.ropeShowGif = legacyQuickMenu ? true : o["RopeShowGif"].toBool(true);
     s.ropeShowColorPicker = legacyQuickMenu ? true : o["RopeShowColorPicker"].toBool(true);
     s.ropeShowReplay = legacyQuickMenu ? true : o["RopeShowReplay"].toBool(true);
+    s.ropeShowLiveTranslate = legacyQuickMenu ? true : o["RopeShowLiveTranslate"].toBool(true);
+    s.ropeShowPdf = legacyQuickMenu ? true : o["RopeShowPdf"].toBool(true);
 
     s.images.clear();
     for (const QJsonValue &v : o["Images"].toArray()) s.images.append(v.toString());

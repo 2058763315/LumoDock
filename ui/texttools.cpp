@@ -36,7 +36,7 @@ QString targetLanguageFor(const QString &text)
 } // namespace
 
 TextToolsWindow::TextToolsWindow(StateStore *store, QWidget *parent)
-    : PanelWindow(tr("文字工具"), parent), store_(store)
+    : PanelWindow(tr("翻译"), parent), store_(store)
 {
     setFixedSize(560, 540);
     // 截图蒙层是置顶窗口，结果窗口也必须置顶才能盖在它上面
@@ -123,12 +123,15 @@ TextToolsWindow::TextToolsWindow(StateStore *store, QWidget *parent)
 
     copyBtn_ = makeButton(tr("复制原文"));
     copyTranslatedBtn_ = makeButton(tr("复制译文"));
+    retryBtn_ = makeButton(tr("重试"));
+    retryBtn_->setVisible(false);
     buttons->addStretch(1);
     translateBtn_ = makeButton(tr("翻译"));
     root->addLayout(buttons);
 
     connect(copyBtn_, &QPushButton::clicked, this, &TextToolsWindow::copySource);
     connect(copyTranslatedBtn_, &QPushButton::clicked, this, &TextToolsWindow::copyTranslated);
+    connect(retryBtn_, &QPushButton::clicked, this, &TextToolsWindow::startTranslate);
     connect(translateBtn_, &QPushButton::clicked, this, &TextToolsWindow::startTranslate);
     connect(source_, &QPlainTextEdit::textChanged, this, &TextToolsWindow::updateButtons);
 
@@ -173,6 +176,7 @@ void TextToolsWindow::runOcr(const QImage &image, int languageMode)
     source_->setPlaceholderText(tr("正在识别文字…"));
     translated_->clear();
     translatedText_.clear();
+    if (retryBtn_) retryBtn_->setVisible(false);
     setBusy(true, tr("正在识别文字…"));
     ocr_->recognize(image, languageMode);
 }
@@ -183,6 +187,7 @@ void TextToolsWindow::setTranslateMode(bool on)
     rightPanel_->setVisible(on);
     copyTranslatedBtn_->setVisible(on);
     translateBtn_->setVisible(!on);
+    if (!on && retryBtn_) retryBtn_->setVisible(false);
     relayout();
 }
 
@@ -226,10 +231,13 @@ void TextToolsWindow::startTranslate()
         connect(translator_, &Translator::finished, this, [this](const QString &result){
             translatedText_ = result;
             translated_->setPlainText(result);
+            if (retryBtn_) retryBtn_->setVisible(false);
             setBusy(false, QString());
         });
         connect(translator_, &Translator::failed, this, [this](const QString &message){
             setBusy(false, message);
+            // 翻译失败时保留原文，提供重试入口，无需关闭窗口重新截图
+            if (retryBtn_ && translateMode_) retryBtn_->setVisible(true);
         });
     }
     if (!translator_->isConfigured()) {
@@ -238,6 +246,7 @@ void TextToolsWindow::startTranslate()
     }
 
     setTranslateMode(true);   // 从「只识别」切换过来时展开右侧译文栏
+    if (retryBtn_) retryBtn_->setVisible(false);
     setBusy(true, tr("正在翻译…"));
     translator_->translate(text, targetLanguageFor(text));
 }
@@ -254,6 +263,7 @@ void TextToolsWindow::updateButtons()
     const bool hasText = !source_->toPlainText().trimmed().isEmpty();
     copyBtn_->setEnabled(hasText && !busy_);
     copyTranslatedBtn_->setEnabled(!translatedText_.isEmpty() && !busy_);
+    if (retryBtn_) retryBtn_->setEnabled(hasText && !busy_);
     translateBtn_->setEnabled(hasText && !busy_);
 }
 

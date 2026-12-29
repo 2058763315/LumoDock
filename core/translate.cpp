@@ -86,11 +86,12 @@ bool Translator::isConfigured() const
 QString Translator::missingConfigHint() const
 {
     if (store_ && store_->state.translateProvider == QLatin1String("deepl"))
-        return tr("尚未配置 DeepL API Key，请在「设置 → 文字工具」中填写。");
-    return tr("尚未配置百度翻译的 appid 与密钥，请在「设置 → 文字工具」中填写。");
+        return tr("尚未配置 DeepL API Key，请在「设置 → 翻译」中填写。");
+    return tr("尚未配置百度翻译的 appid 与密钥，请在「设置 → 翻译」中填写。");
 }
 
-void Translator::translate(const QString &text, const QString &targetLanguage)
+void Translator::translate(const QString &text, const QString &targetLanguage,
+                           const QString &sourceLanguage)
 {
     if (running_) return;
     if (text.trimmed().isEmpty()) {
@@ -104,11 +105,27 @@ void Translator::translate(const QString &text, const QString &targetLanguage)
 
     pending_ = splitChunks(text);
     translated_.clear();
+    source_ = (sourceLanguage == QLatin1String("zh") || sourceLanguage == QLatin1String("en"))
+        ? sourceLanguage : QStringLiteral("auto");
     target_ = (targetLanguage == QLatin1String("zh")) ? QStringLiteral("zh")
                                                      : QStringLiteral("en");
     provider_ = store_->state.translateProvider;
     running_ = true;
     sendNext();
+}
+
+void Translator::cancel()
+{
+    running_ = false;
+    pending_.clear();
+    translated_.clear();
+    if (reply_) {
+        QNetworkReply *reply = reply_;
+        reply_ = nullptr;
+        disconnect(reply, nullptr, this, nullptr);
+        reply->abort();
+        reply->deleteLater();
+    }
 }
 
 void Translator::sendNext()
@@ -220,8 +237,8 @@ bool Translator::requestBaidu(const QString &chunk, const QString &target)
         return QString::fromLatin1(QUrl::toPercentEncoding(text));
     };
     const QString queryString =
-        QStringLiteral("q=%1&from=auto&to=%2&appid=%3&salt=%4&sign=%5")
-            .arg(encode(chunk), encode(target), encode(appId), salt, sign);
+        QStringLiteral("q=%1&from=%2&to=%3&appid=%4&salt=%5&sign=%6")
+            .arg(encode(chunk), encode(source_), encode(target), encode(appId), salt, sign);
 
     QUrl url(QStringLiteral("https://fanyi-api.baidu.com/api/trans/vip/translate"));
     url.setQuery(queryString, QUrl::StrictMode);
@@ -250,6 +267,10 @@ bool Translator::requestDeepl(const QString &chunk, const QString &target)
     QUrlQuery form;
     form.addQueryItem(QStringLiteral("text"), chunk);
     form.addQueryItem(QStringLiteral("target_lang"), deeplTargetCode(target));
+    if (source_ == QLatin1String("zh"))
+        form.addQueryItem(QStringLiteral("source_lang"), QStringLiteral("ZH"));
+    else if (source_ == QLatin1String("en"))
+        form.addQueryItem(QStringLiteral("source_lang"), QStringLiteral("EN"));
     reply_ = network_->post(request, form.toString(QUrl::FullyEncoded).toUtf8());
     connect(reply_, &QNetworkReply::finished, this, &Translator::handleReply);
     return true;

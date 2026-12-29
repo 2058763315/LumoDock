@@ -8,7 +8,7 @@ English | [简体中文](README.md)
 
 </div>
 
-**LumoDock (灵坞)** is a Windows desktop productivity dock: it gathers screenshots, screen recording, GIF recording, color picking, collage and OCR tools into edge-docked Quick and Launch menus and a top rope, ready when you need them and out of the way when you leave. Click an image to copy it, then drag it into chat windows, documents or any other target app; double-click to open it in the built-in viewer (with animated GIF playback). It also includes region capture with annotations, long screenshots, OCR and translation, built-in screen recording (with delayed and replay recording) and the recording roll, GIF recording, collage, desktop color picker and color history, image basket, text notes, clipboard capture, plus the edge-docked quick menu and launch menu — handy for writing docs, making tutorials, organizing reference images and everyday desktop work.
+**LumoDock (灵坞)** is a Windows desktop productivity dock: it gathers screenshots, screen recording, GIF recording, color picking, collage and OCR tools into edge-docked Quick and Launch menus and a top rope, ready when you need them and out of the way when you leave. Click an image to copy it, then drag it into chat windows, documents or any other target app; double-click to open it in the built-in viewer (with animated GIF playback). It also includes region capture with annotations, long screenshots, OCR and translation, overlay screenshot translation, Live Translate, Convert to PDF, built-in screen recording (with delayed and replay recording) and the recording roll, GIF recording, collage, desktop color picker and color history, image basket, text notes, clipboard capture, plus the edge-docked quick menu and launch menu — handy for writing docs, making tutorials, organizing reference images and everyday desktop work.
 
 <div align="center">
 <img src="docs/promo-rope.png" alt="LumoDock rope and hover preview" width="100%">
@@ -24,7 +24,7 @@ English | [简体中文](README.md)
 
 ## 1. Positioning
 
-- **Positioning**: **LumoDock (灵坞)** is a Windows desktop productivity dock built with C++17 and Qt 6. It brings screenshot collection, rope staging, image basket, text notes, built-in viewer, tray, multi-monitor support, UI languages and themes together, and extends them with region capture and annotations, long screenshots, OCR and translation, built-in screen recording, the recording roll, GIF recording, collage, color picker and color history, the quick menu and launch menu.
+- **Positioning**: **LumoDock (灵坞)** is a Windows desktop productivity dock built with C++17 and Qt 6. It brings screenshot collection, rope staging, image basket, text notes, built-in viewer, tray, multi-monitor support, UI languages and themes together, and extends them with region capture and annotations, long screenshots, OCR and translation, Live Translate, Convert to PDF, built-in screen recording, the recording roll, GIF recording, collage, color picker and color history, the quick menu and launch menu.
 - The in-app update check is based on this repository's GitHub Releases (`2058763315/LumoDock`).
 - **License**: GNU General Public License v3.0; the full text is in `LICENSE.md`.
 
@@ -85,8 +85,9 @@ English | [简体中文](README.md)
 
 - **Quick menu**
   - Slides out when the pointer reaches the left or right screen edge
-  - Eleven entries: Image basket, Text notes, Recording roll, Color history, Collage, Region capture, Screen recording, GIF recording, Replay, Color picker and Settings
+  - Thirteen entries: Image basket, Text notes, Recording roll, Color history, Collage, Region capture, Screen recording, GIF recording, Replay, Color picker, Live Translate, Convert to PDF and Settings
   - Clicking Replay pops up a 10 s / 30 s / 1 min duration picker beside the button and saves the matching recent clip
+  - Files dropped directly onto the Quick menu's Convert to PDF entry are converted in the background (no window opened and no system notification); tray Tools also provides a Live Translate entry
   - Visible items can be toggled under Settings → Features → Quick menu, with Default / Custom / Hide all modes
   - Position: Left / Right / Both / Off, with separate show and hide delays
 
@@ -101,13 +102,14 @@ English | [简体中文](README.md)
 
 - **Settings**
   - Opened from the tray "Settings…", centered on screen, in a two-column layout
-  - Eight independent pages in the left navigation: Features / Recording / Text tools / Shortcuts / Appearance / Data / Other / About, each scrolling separately
+  - Nine independent pages in the left navigation: Features / Recording / Translation / File conversion / Shortcuts / Appearance / Data / Other / About, each scrolling separately
   - The Features page is grouped into General / Rope / Quick menu / Launch menu / Clipboard / Auto cleanup, each with its own title and card
   - The General group contains launch at login, UI language, text rendering, after clearing search, and a Usage mode dropdown (All on / All off / Rope only / Quick menu only / Launch menu only / Rope + Quick menu / Rope + Launch menu / Quick menu + Launch menu)
   - The Quick menu group contains visible items, position, show delay and hide delay
   - The Launch menu group contains position, show delay, hide delay, icon size and a one-click Remove all shortcuts action
   - Recording page: fps, quality, mouse cursor, system audio, microphone device, Delay (0–10 s, default 3 s), Replay switch and save folder
-  - Text tools page: recognition language and translation provider
+  - Translation page: recognition language, translation provider and Translation result (Result window / Overlay on image)
+  - File conversion page: CSS style option (Choose CSS / Reset) used to configure layout when converting text / HTML / Markdown to PDF
   - Shortcuts page: lists all shortcuts, and the rope / region capture / recording / color picker / GIF recording hotkeys can be edited or cleared; built-in screenshot-tool and viewer shortcuts are read-only
   - About page: auto check for updates switch, current version with Check for updates, and the project link
 
@@ -153,10 +155,21 @@ English | [简体中文](README.md)
   - The frame ring is isolated from the selection so the accent-color border is never captured; the editor repaints with no zoom ghosting
 
 - **OCR & translation**
-  - Recognizes text in the selection and translates it, showing the original and translation side by side
-  - Recognition uses the engine built into Windows and is fully offline, with Auto / Chinese / English modes and automatic English engine selection for pure-English content
+  - Recognizes text in the selection and translates it; Translation result under Settings → Translation offers two modes: Result window (original / translation side-by-side window) and Overlay on image (draws the translation directly over the original text in the screenshot, sampling the background color and scaling / wrapping to fit)
+  - The Result window mode shows a Retry button when translation fails, so the window no longer needs to be closed and reopened
+  - Recognition uses the engine built into Windows and is fully offline, with Auto / Chinese / English modes and automatic English engine selection for pure-English content; OCR also returns per-line pixel rectangles for overlay positioning
   - Translation uses the built-in Baidu Translate API with bundled credentials by default
-  - Under Settings → Text tools you can switch to DeepL with your own API Key; both providers support Test translation
+  - Under Settings → Translation you can switch to DeepL with your own API Key; both providers support Test translation
+
+- **Live Translate**
+  - Opened from the Quick menu or tray Tools → Live Translate, showing beside the Quick menu; supports Auto Detect / Chinese / English source and Chinese / English target, and translates automatically after typing pauses
+  - A small input box on top and a large result box below; after a successful translation a Copy button appears at the bottom right below the result box
+
+- **Convert to PDF**
+  - The Quick menu adds a Convert to PDF entry that opens a window containing only the drop zone, log and bottom completion count; clicking the drop zone picks files with the app folder as the default directory and no file-type restriction
+  - Drop files onto the window or directly onto the Quick menu entry to create a same-name PDF beside the source file; duplicate names get a numeric suffix, conversion runs on a background thread, and dropping onto the Quick menu neither opens the window nor raises a notification
+  - Supports images, plain text / logs / code, HTML and Markdown; Office documents try LibreOffice headless first and Microsoft Office COM next; DOCX falls back to a built-in parser when neither is available; unconvertible files write a failure reason to the log
+  - CSS style is configured under Settings → File conversion; when unset it uses pdf.css beside the source file, documents/pdf.css in the app folder, then the built-in default style; the installer bundles the documents/pdf.css template
 
 - **Built-in recording**
   - Default `Ctrl + Alt + R`, customizable in Settings; press again while recording to stop
@@ -169,7 +182,7 @@ English | [简体中文](README.md)
   - **Replay recording**: off by default; enable it under Settings → Recording to keep the last minute of screen and audio in memory (12 fps, max side 1920, nothing written to disk); choose 10 s / 30 s / 1 min from the Quick menu popup or tray Tools → Replay to save an MP4 of that recent duration (`Replay_yyyyMMdd_HHmmss.mp4`), saving whatever is available if the buffer is shorter; no system notifications, errors go to `data/error.log`; clicking the entry while off shows a dialog asking to enable it under Settings → Recording
   - **GIF recording**: default hotkey `Ctrl+Alt+2` (also in the Quick menu and tray Tools → GIF recording); pick a window / region / full screen, with delay countdown, pause / resume, cancel and stop; encoded as GIF89a with inter-frame transparency delta and local palettes, scaled down when the longest side exceeds 1280, then saved to `data/Captures` and collected into the Image basket, with animated playback in the built-in viewer
 
-- **Tray control**: Show/hide, Image basket…, Text notes…, Recording roll…, Color history…, auto pop-up rope, clipboard image/text collection, auto-hang, Settings…, More (Region capture… / Start recording… / Open collection folder / Clear the rope keeping files), Tools (Collage / Color picker / GIF recording / Replay submenu: 10 s / 30 s / 1 min), Exit LumoDock.
+- **Tray control**: Show/hide, Image basket…, Text notes…, Recording roll…, Color history…, auto pop-up rope, clipboard image/text collection, auto-hang, Settings…, More (Region capture… / Start recording… / Open collection folder / Clear the rope keeping files), Tools (Collage / Color picker / GIF recording / Replay submenu: 10 s / 30 s / 1 min / Live Translate), Exit LumoDock.
 
 - **Multi-monitor**: monitor selection (follow mouse or fixed), panels shown on the monitor under the cursor, auto-collapse at the top, click-through.
 
@@ -228,9 +241,11 @@ LumoDock/
 │   ├── panels.h/.cpp     Image basket + text notes + recording roll + color history + collage (rounded panels, favorites modes, thumbnails, three-column color cards, regular and artistic collages)
 │   ├── record.h/.cpp     Recording UI: selection toolbar (window / region / full screen, audio toggles, delay),
 │   │                     center-screen countdown (RecordCountdown), floating bar, recording frame
-│   ├── texttools.h/.cpp  OCR and translation result window (original / translation side by side)
-│   ├── settings.h/.cpp   Settings: Features / Recording / Text tools / Shortcuts / Appearance / Data / Other / About
-│   │                     as eight independent pages (left navigation, separate scrolling per page; Features page grouped into cards)
+│   ├── texttools.h/.cpp  OCR and translation result window (original / translation side by side, retry on failure)
+│   ├── livetranslate.h/.cpp Live Translate window (source / target language, translate while typing, copy result)
+│   ├── pdfconvert.h/.cpp Convert to PDF window and background conversion thread (images, text, HTML, Markdown, Office / DOCX)
+│   ├── settings.h/.cpp   Settings: Features / Recording / Translation / File conversion / Shortcuts / Appearance / Data / Other / About
+│   │                     as nine independent pages (left navigation, separate scrolling per page; Features page grouped into cards)
 │   ├── screenshot.h/.cpp Multi-monitor capture and annotations: window detection, custom selection, selection adjustment,
 │   │                     eight-handle free resizing / rotation / dragging, three-axis long screenshots, editor canvas, OCR/translation, pinning
 │   ├── colorpicker.h/.cpp Desktop color picker and draggable result card
@@ -253,7 +268,8 @@ LumoDock/
 │   ├── promo-collage.png Promo image: collage
 │   ├── promo-record.png  Promo image: screen recording, GIF recording and recording roll
 │   └── promo-settings.png Promo image: settings and rope styles
-├── update-log/           Release notes per version (v1.0.0 – v2.0.0, Chinese and English)
+├── documents/            Bundled document templates (pdf.css; copied to the distribution folder and included in the installer)
+├── update-log/           Release notes per version (v1.0.0 – v2.0.1, Chinese and English)
 ├── build.bat             Release build script (lrelease + qmake + mingw32-make)
 ├── installer.bat         One-click packaging with installer (runs package.ps1 -Installer)
 ├── package.ps1           Packaging script (installer and portable build)
@@ -274,7 +290,7 @@ LumoDock/
 
 - **System layer `system/`**: interacts with Windows capabilities — hotkeys, monitors, clipboard, window effects and window detection, native window dragging, OCR, screen and audio capture. Typical types: `Win32`, `Clip`, `SystemEvents`, `Ocr`, `ScreenCapture`, `AudioCapture`.
 - **Core layer `core/`**: UI-independent business logic and data — state, collections, capture, dedup, recording encoder, translation, updates. Typical types: `StateStore`, `Gallery`, `TextCollection`, `CapturePipeline`, `ImageContent`, `Recorder`, `Translator`, `UpdateChecker`.
-- **UI layer `ui/`**: all visible windows and widgets, interactions and appearance. Typical types: `ShelfWindow`, `ShotCard`, `ImageViewer`, `PanelWindow`, `BasketWindow`, `TextsWindow`, `RecordingsWindow`, `ColorHistoryWindow`, `CollageWindow`, `RecordOverlay`, `RecordBar`, `ScreenshotOverlay`, `TextToolsWindow`, `SettingsDialog`, `ColorPickerOverlay`, `ColorPickerResult`, `AppDialog`, `SideDock`, `LaunchDock`, `TrayController`.
+- **UI layer `ui/`**: all visible windows and widgets, interactions and appearance. Typical types: `ShelfWindow`, `ShotCard`, `ImageViewer`, `PanelWindow`, `BasketWindow`, `TextsWindow`, `RecordingsWindow`, `ColorHistoryWindow`, `CollageWindow`, `PdfConvertWindow`, `LiveTranslateWindow`, `RecordOverlay`, `RecordBar`, `ScreenshotOverlay`, `TextToolsWindow`, `SettingsDialog`, `ColorPickerOverlay`, `ColorPickerResult`, `AppDialog`, `SideDock`, `LaunchDock`, `TrayController`.
 - **Dependency direction**：`ui → core → system`; `core` does not depend on the UI, which keeps it reusable and testable.
 - **Assembly hub**：`AppController` (`app.cpp`) glues the three layers together — it owns the module instances, wires "UI action → business handling" through signals/slots, and listens to the system clipboard, global hotkeys and update results.
 
@@ -286,23 +302,23 @@ LumoDock/
 - **Card overlap layout**：the rope lays cards out with overlap as needed within the container width (each card advances by a bounded distance), so the whole row fits the visible width without horizontal scrolling; changing card size recomputes the rope height.
 - **Built-in viewer**：`ImageViewer` is a fixed-size window that browses images in the same folder in order, zooms with the wheel, resets with `0`, pans when zoomed, and shows the file name, zoom and index in its bottom bar.
 - **Panel pre-creation & multi-monitor placement**: basket, text notes, recording roll and color history are pre-created; only one panel is shown at a time and is positioned on the monitor under the cursor.
-- **Region capture, long screenshots & text tools**: annotations cover rectangle / ellipse / arrow / dashed arrow / line / pen / text / sticker / mosaic and support dragging, rotation, wheel scaling and eight-handle free resizing (rotated-frame aware; text stores independent X/Y stretch). Mosaic offers rectangle / circle / smudge ranges with seven effects, and stickers come from 12 built-ins or "My stickers". Long screenshots offer Vertical / Horizontal / Omnidirectional, target-box completion, UI Automation fallback and a ghost-free zooming editor. The same canvas is reused by `ImageViewer` as an image edit mode that overwrites the original file.
+- **Region capture, long screenshots & OCR/translation**: annotations cover rectangle / ellipse / arrow / dashed arrow / line / pen / text / sticker / mosaic and support dragging, rotation, wheel scaling and eight-handle free resizing (rotated-frame aware; text stores independent X/Y stretch). Mosaic offers rectangle / circle / smudge ranges with seven effects, and stickers come from 12 built-ins or "My stickers". Long screenshots offer Vertical / Horizontal / Omnidirectional, target-box completion, UI Automation fallback and a ghost-free zooming editor. The same canvas is reused by `ImageViewer` as an image edit mode that overwrites the original file. `Ocr` returns each line with a pixel rectangle; `Translator` results are shown in `TextToolsWindow` (with retry on failure) or, in Overlay on image mode, drawn over the matching original text boxes; `LiveTranslateWindow` reuses `Translator` for Live Translate; `PdfConvertWindow` converts images / text / Office / DOCX to PDF on a worker thread.
 - **Built-in recording**：`RecordOverlay` picks a window / custom region / full screen with toolbar toggles for system audio and microphone; `Recorder` captures frames on a worker thread through DXGI Desktop Duplication and encodes H.264 / AAC into MP4 via Media Foundation, encoding only changed frames, with WASAPI loopback system audio (following the default playback device) mixed with the microphone into one track; `RecordBar` offers elapsed time, pause/resume, cancel and stop, where cancel silently deletes the recording; the bar and recording frame are excluded via `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`; cancelling, success and failure raise no system notifications or tray balloons.
 - **Delayed & replay recording**: the `RecordOverlay` toolbar and Settings → Recording share `RecordDelaySec` (0–10 s, default 3 s); after clicking start, `RecordCountdown` shows a large translucent countdown in the center of the screen (transparent to mouse input, no focus stealing; Esc or the record hotkey cancels), and encoding starts when it ends. With Replay enabled under Settings → Recording, `ReplayBuffer` keeps the last minute of frames (JPEG, 12 fps, max side 1920) and mixed PCM in memory without writing to disk; choosing 10 s / 30 s / 1 min from the Quick menu popup or tray Tools → Replay crops the buffer to that duration and encodes `Replay_yyyyMMdd_HHmmss.mp4` on a worker thread, saving whatever is available if the buffer is shorter; Replay raises no system notifications, logs errors to `data/error.log`, refreshes the Recording roll and rope badge and participates in auto-clean.
 - **Usage modes**: the Usage mode dropdown under Settings → Features → General (styled like the Collage layout picker) offers eight presets — All on / All off / Rope only / Quick menu only / Launch menu only / Rope + Quick menu / Rope + Launch menu / Quick menu + Launch menu — syncing the rope auto-popup, Quick menu and Launch menu position switches in one click and resolving same-side conflicts when both side menus are opened.
 - **Recording roll**: `RecordingsWindow` scans the recording folder and decodes/caches first-frame thumbnails; favorite paths are stored separately in `recording_paths.json` and removed with the recording.
 - **Collage**: `CollageWindow` manages imported images on the left (file picker, drag-and-drop and drag reordering) and offers Regular (vertical / horizontal / 3×3 / 2×2) and Artistic (large-left / large-top / dual waterfall / circular / framed / diagonal / montage / ring) layouts on the right, opened from a popup picker with vertical as the default; the preview supports dragging individual images and wheel zoom, applied to both copy and save; the image gap uses a manual-input minus/plus stepper; copying to the clipboard renders and encodes on a worker thread, and results can be saved as PNG.
 - **Hover image preview**：pause the pointer over a rope image to show a larger preview below it; the preview is transparent to mouse input, so copying, opening and dragging still work normally. It can be toggled immediately under Settings → Features → Preview images on hover and is stored as `HoverPreview`.
-- **Quick menu and Launch menu**: `SideDock` slides out from the left / right screen edge with eleven entries — Image basket / Text notes / Recording roll / Color history / Collage / Region capture / Screen recording / GIF recording / Replay / Color picker / Settings — and visible items are configurable (Replay opens a 10 s / 30 s / 1 min picker beside the button); `LaunchDock` arranges shortcuts from `data/LaunchShortcuts` in a grid with no scrollbar and expands columns to the right when one column is full, supporting the bottom + button for picking or dropping shortcuts, right-click removal, long-press drag reordering (persisted in `LaunchDockOrder`), four icon sizes and independent show / hide delays; both menus offer Left / Right / Both / Off positions, defaulting to Launch menu on the left and Quick menu on the right, and a position conflict asks for confirmation and turns the other menu off.
+- **Quick menu and Launch menu**: `SideDock` slides out from the left / right screen edge with thirteen entries — Image basket / Text notes / Recording roll / Color history / Collage / Region capture / Screen recording / GIF recording / Replay / Color picker / Live Translate / Convert to PDF / Settings — and visible items are configurable (Replay opens a 10 s / 30 s / 1 min picker beside the button) and files dropped onto it are converted to PDF; `LaunchDock` arranges shortcuts from `data/LaunchShortcuts` in a grid with no scrollbar and expands columns to the right when one column is full, supporting the bottom + button for picking or dropping shortcuts, right-click removal, long-press drag reordering (persisted in `LaunchDockOrder`), four icon sizes and independent show / hide delays; both menus offer Left / Right / Both / Off positions, defaulting to Launch menu on the left and Quick menu on the right, and a position conflict asks for confirmation and turns the other menu off.
 - **Color picker and history**: each confirmed pick stores a unique HEX value in `color_history.json`, merges duplicates at the top, records first/last UTC timestamps and favorites, and defaults to a 500-color auto-clean limit. The three-column panel uses gold bottom-right stars, on-demand scrolling with reserved width, and puts Clear color history under Settings → Data.
 - **Desktop color picker**: open from the quick menu or tray "Tools → Color picker" to capture the desktop at full brightness with a pixel magnifier and complete HEX / RGB values; left-clicking shows a draggable result card at the bottom-right of the current screen with separate Copy HEX and Copy RGB actions, and Esc or right-click cancels. Copied values carry the app's own marker so Text notes does not collect them twice.
-- **Tray Tools menu**: the tray context menu provides a Tools submenu with Collage, Color picker, GIF recording and a Replay submenu (10 s / 30 s / 1 min); the More submenu contains Region capture, Start recording, Open collection folder and Clear the rope keeping files.
+- **Tray Tools menu**: the tray context menu provides a Tools submenu with Collage, Color picker, GIF recording, a Replay submenu (10 s / 30 s / 1 min) and Live Translate; the More submenu contains Region capture, Start recording, Open collection folder and Clear the rope keeping files.
 - **Custom hotkeys with rollback**: show/hide, capture, recording, color picker and GIF recording shortcuts can be edited or cleared; failed registration rolls back.
 - **UI language**: the UI language is stored as `Language` in `config.json` (default `system`, following the OS locale); switching it in Settings restarts the app.
-- **Translation APIs**：the API bundled with LumoDock is Baidu Translate, with a default appid and secret key (`builtinTranslateAppId` / `builtinTranslateKey` in `state.h`) used automatically when the saved config is empty. Settings → Text tools can switch between Baidu Translate and DeepL; Baidu shows appid and secret key, while DeepL shows an API Key and automatically selects the Free or Pro endpoint from the `:fx` suffix. The note below clearly states that the bundled account is only for Baidu Translate.
+- **Translation APIs**：the API bundled with LumoDock is Baidu Translate, with a default appid and secret key (`builtinTranslateAppId` / `builtinTranslateKey` in `state.h`) used automatically when the saved config is empty. Settings → Translation can switch between Baidu Translate and DeepL and configures Translation result (`TranslateOverlay`) and CSS style (`PdfCssPath`, under Settings → File conversion); Baidu shows appid and secret key, while DeepL shows an API Key and automatically selects the Free or Pro endpoint from the `:fx` suffix. The note below clearly states that the bundled account is only for Baidu Translate.
 - **Light/dark mode, accent color & text rendering**：`UiMode` offers follow system / light / dark (follow system reads the Windows app mode); windows, self-drawn cards, menus and all information / warning / confirmation / input / file-selection dialogs use the unified themed UI and pick colors per mode. `Accent` supplies the theme color plus strong / soft-selection / selected-text variants used by buttons, list selection and hover, the settings sidebar, tray menu and dialog buttons, deriving contrast colors for light and dark modes automatically. Both refresh the whole UI immediately when changed in Settings, no restart; text rendering has two levels — "smooth" (default, no hinting + grayscale antialiasing) and "sharp" (full hinting, strokes snapped to pixels) — applied instantly.
 - **Auto cleanup & limits**: image (200), text notes (500), recordings (100) and color history (500) limits; oldest non-favorites are removed first.
-- **Settings layout**：a fixed-size window split into two columns — left navigation switches directly among eight independent Settings pages (Features / Recording / Text tools / Shortcuts / Appearance / Data / Other / About), while the right-side `QStackedWidget` shows one page at a time and each page has its own scroll area; the Features page is grouped into General / Rope / Quick menu / Launch menu / Clipboard / Auto cleanup, each with its own title and card; content-area buttons are self-drawn rounded buttons with unified accent hover / pressed highlights; changing light/dark mode preserves the current page, window position and scroll position.
+- **Settings layout**：a fixed-size window split into two columns — left navigation switches directly among nine independent Settings pages (Features / Recording / Translation / File conversion / Shortcuts / Appearance / Data / Other / About), while the right-side `QStackedWidget` shows one page at a time and each page has its own scroll area; the Features page is grouped into General / Rope / Quick menu / Launch menu / Clipboard / Auto cleanup, each with its own title and card; content-area buttons are self-drawn rounded buttons with unified accent hover / pressed highlights; changing light/dark mode preserves the current page, window position and scroll position.
 - **Data backup & restore**: export / import use asynchronous PowerShell zip packing and extraction with inline progress; import overwrites settings and data and offers a restart; restore-default preserves images, image favorites, text notes, recording favorites and color history.
 - **Storage usage & data maintenance**: scan separates actual images, `texts.json` size, recording files, and Config & other (`config.json`, path indexes, `color_history.json`, logs); Settings → Data includes Clear color history.
 - **Launch at startup**：the Settings switch reads/writes the current user's registry key `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; installer and portable builds share the same state.
@@ -340,6 +356,7 @@ make          # MinGW: mingw32-make; MSVC: nmake / jom
 - Recording folder：default `data/Recordings/` (changeable under Settings → Recording)
 - Launch menu shortcuts：`data/LaunchShortcuts/` next to the program (added or removed in the app by dragging / picking)
 - UI translation：`translations/LumoDock_en.qm` and `translations/qtbase_zh_CN.qm` next to the program
+- PDF layout template：`documents/pdf.css` next to the program (copied to the distribution folder and included in the installer)
 - Error log：`data/error.log` (hotkey registration failures, update errors, etc.)
 
 **Release, website & update**
@@ -360,12 +377,14 @@ make          # MinGW: mingw32-make; MSVC: nmake / jom
 - **Recording roll**: open from the rope or tray; six first-frame thumbnails per row, search, multi-select, playback, favorites and deletion.
 - **Collage**: open from tray "Tools → Collage" or the quick menu; import images, choose a layout, drag images in the preview to adjust their position, zoom with the wheel, copy to the clipboard or save as PNG.
 - **Color picker and color history**: default `Ctrl + Alt + 1`, also available from the quick menu or tray "Tools → Color picker"; the result card copies HEX / RGB, and the Color history panel shows three-column cards with search, favorites and deletion.
+- **Live Translate**: open from the Quick menu or tray "Tools → Live Translate"; a small input box on top and a large result box below, with Auto Detect / Chinese / English source and Chinese / English target; translation runs automatically after typing pauses and the result can be copied from the button at the bottom right.
+- **Convert to PDF**: click the Quick menu's Convert to PDF entry to open a window, then click the drop zone or drop files into it; files can also be dropped directly onto the Quick menu entry for background conversion, producing a same-name PDF beside the source file; CSS style is chosen or reset under Settings → File conversion.
 - **Quick menu and Launch menu**: slide out when the pointer reaches the left / right screen edge; configure the Quick menu's visible items, position and delays under Settings → Features → Quick menu; configure the Launch menu's position, show / hide delays, icon size and Remove all shortcuts under Settings → Features → Launch menu; use the bottom + button to pick or drop shortcuts, right-click to remove and press-and-hold to reorder.
-- **Settings / theme / language**: tray "Settings…" or the gear button on the rope opens eight independent pages (Features / Recording / Text tools / Shortcuts / Appearance / Data / Other / About):
+- **Settings / theme / language**: tray "Settings…" or the gear button on the rope opens nine independent pages (Features / Recording / Translation / File conversion / Shortcuts / Appearance / Data / Other / About):
   - Appearance: light/dark theme (follow system / light / dark), accent color, rope style, card size / rope opacity
   - Features: General (launch at login, UI language, text rendering, after clearing search, Usage mode), rope, quick menu, launch menu, clipboard, auto cleanup and the image / text / recording / color-history limits
-  - Recording and Text tools: recording options (including Delay and Replay switch), recognition language and translation provider
+  - Recording, Translation and File conversion: recording options (including Delay and Replay switch), recognition language, translation provider / Translation result, and the PDF CSS style (Choose CSS / Reset)
   - Shortcuts: the rope / region capture / recording / color picker / GIF recording hotkeys can be edited or cleared
   - Other: restore default settings
 - **Data management**: Storage scan, async backup/import, data-folder access, clear unrelated images/videos, clear image basket / text notes / recording roll / color history; restore defaults under Other.
-- **Tray management**: Show/hide, Image basket…, Text notes…, Recording roll…, Color history…, collection switches, auto pop-up, auto-hang, Settings…, More (Region capture… / Start recording… / Open collection folder / Clear the rope keeping files), Tools (Collage / Color picker / GIF recording / Replay with 10 s / 30 s / 1 min submenu), Exit LumoDock.
+- **Tray management**: Show/hide, Image basket…, Text notes…, Recording roll…, Color history…, collection switches, auto pop-up, auto-hang, Settings…, More (Region capture… / Start recording… / Open collection folder / Clear the rope keeping files), Tools (Collage / Color picker / GIF recording / Replay with 10 s / 30 s / 1 min submenu / Live Translate), Exit LumoDock.

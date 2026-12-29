@@ -11,10 +11,12 @@
 #include <QRect>
 #include <QRectF>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 #include <QWidget>
 
 #include <memory>
+#include "ocr.h"
 
 class QAbstractButton;
 class QButtonGroup;
@@ -34,6 +36,8 @@ class QWheelEvent;
 class StateStore;
 class TextToolsWindow;
 class ScrollStitcher;
+class OcrRunner;
+class Translator;
 
 namespace Win32 {
 class WheelBridge;
@@ -227,8 +231,14 @@ private:
 
     // 文字识别：识别当前选区文字并打开结果窗口
     void startOcr();
-    // 识别并翻译：结果窗口左右展示原文与译文
+    // 识别并翻译：窗口对照模式弹出原文 / 译文窗口；平铺模式直接把译文覆盖在原图对应文字位置
     void startOcrAndTranslate();
+    void startOverlayTranslate(const QImage &image);
+    void translateNextLine();
+    void finishOverlayTranslation();
+    void failOverlayTranslation(const QString &message);
+    void clearTranslationOverlay();
+    void updateTranslateStatus(const QString &text);
 
     // 每块屏幕在“物理像素桌面”与 Qt 全局逻辑坐标之间的对应关系，
     // 用于不同缩放比例的显示器上下 / 左右拼接时消除逻辑坐标空隙。
@@ -369,4 +379,16 @@ private:
     QRect longShotGlobal_;        // 长截图选区（全局逻辑坐标）
     bool longShotActive_ = false;
     TextToolsWindow *textTools_ = nullptr;
+
+    // 平铺翻译：OCR 行框 + 逐行翻译，完成后把译文绘制到选区图上覆盖原文字
+    OcrRunner *translateOcr_ = nullptr;
+    Translator *translateTranslator_ = nullptr;
+    QVector<OcrTextLine> translateLines_;
+    QStringList translateLineResults_;
+    QImage translateBaseImage_;
+    QImage translateOverlayImage_;
+    int translateLineIndex_ = 0;
+    bool translateBusy_ = false;
+    QLabel *translateStatus_ = nullptr;
+    QTimer *translateStatusTimer_ = nullptr;
 };

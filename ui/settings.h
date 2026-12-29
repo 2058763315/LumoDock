@@ -92,6 +92,9 @@ private:
     QWidget *buildNav();                              // 左侧分区导航
     void buildShortcuts(QVBoxLayout *root);
     void buildTextTools(QVBoxLayout *root);   // 文字识别与翻译
+    void buildFileConvert(QVBoxLayout *root); // 文件转换：PDF 样式 CSS
+    void updateConvertCssDisplay();
+    void refreshConvertCssLabel();
     void applyHotkeyPlaceholder(QKeySequenceEdit *edit); // 为指定编辑器显示独立的居中等待提示
     void applyLimitChange(int kind);   // 0 图片 / 1 文字 / 2 录屏 / 3 取色记录
     void applyRecordDelayEdit();       // 延时录制输入框提交（校验 0~10 秒，超出弹窗）
@@ -149,6 +152,8 @@ private:
     QCheckBox *ropeGifCheck_ = nullptr;        // 细项：GIF 录制
     QCheckBox *ropeColorPickerCheck_ = nullptr; // 细项：取色器
     QCheckBox *ropeReplayCheck_ = nullptr;     // 细项：回溯录制
+    QCheckBox *ropeTranslateCheck_ = nullptr;  // 细项：边写边译
+    QCheckBox *ropePdfCheck_ = nullptr;        // 细项：转 PDF
     QCheckBox *ropeSettingsCheck_ = nullptr;   // 细项：设置
     bool ropeMenuCustomSelected_ = false;       // 一级当前为「自定义」
     void updateRopeMenuGroupState();           // 按细项同步一级分段选择
@@ -196,12 +201,15 @@ private:
     QVBoxLayout *micDeviceLayout_ = nullptr;
     QButtonGroup *micDeviceGroup_ = nullptr;
     QButtonGroup *ocrLangGroup_ = nullptr;          // 文字识别语言
+    QButtonGroup *translateModeGroup_ = nullptr;    // 翻译结果：窗口对照 / 平铺原图
     QButtonGroup *translateGroup_ = nullptr;        // 翻译服务：百度 / DeepL
     QWidget *translateBaiduBox_ = nullptr;
     QWidget *translateDeeplBox_ = nullptr;
     QLineEdit *translateAppIdEdit_ = nullptr;
     QLineEdit *translateKeyEdit_ = nullptr;
     QLineEdit *translateDeeplKeyEdit_ = nullptr;
+    QLabel *convertCssLabel_ = nullptr;             // 文件转换：CSS 样式（未选择 / 路径）
+    QString convertCssPathFull_;                    // 未省略的完整 CSS 路径或「未选择」
     void updateTranslateFieldsEnabled();            // 按服务显示对应二级设置
     QPushButton *checkBtn_ = nullptr;
     QProgressBar *progress_ = nullptr;

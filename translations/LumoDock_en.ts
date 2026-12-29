@@ -141,6 +141,18 @@
         <source>GIF 录制</source>
         <translation>GIF Recording</translation>
     </message>
+    <message>
+        <source>转 PDF</source>
+        <translation>Convert to PDF</translation>
+    </message>
+    <message>
+        <source>已转换 %1 个文件</source>
+        <translation>Converted %1 files</translation>
+    </message>
+    <message>
+        <source>已转换 %1 / %2 个文件</source>
+        <translation>Converted %1 / %2 files</translation>
+    </message>
 </context>
 <context>
     <name>AppDialog</name>
@@ -1496,6 +1508,22 @@
         <source>选择系统自带贴图或本地自定义图片</source>
         <translation>Choose a built-in sticker or a local custom image</translation>
     </message>
+    <message>
+        <source>正在识别文字…</source>
+        <translation>Recognizing text…</translation>
+    </message>
+    <message>
+        <source>未识别到文字。</source>
+        <translation>No text recognized.</translation>
+    </message>
+    <message>
+        <source>正在翻译 %1/%2…</source>
+        <translation>Translating %1/%2…</translation>
+    </message>
+    <message>
+        <source>翻译失败：%1</source>
+        <translation>Translation failed: %1</translation>
+    </message>
 </context>
 <context>
     <name>SettingsDialog</name>
@@ -2306,10 +2334,24 @@
         <translation>Sharp</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="865"/>
-        <location filename="../ui/settings.cpp" line="1841"/>
-        <source>文字工具</source>
-        <translation>Text tools</translation>
+        <source>翻译</source>
+        <translation>Translation</translation>
+    </message>
+    <message>
+        <source>翻译结果</source>
+        <translation>Translation result</translation>
+    </message>
+    <message>
+        <source>窗口对照</source>
+        <translation>Result window</translation>
+    </message>
+    <message>
+        <source>平铺原图</source>
+        <translation>Overlay on image</translation>
+    </message>
+    <message>
+        <source>窗口对照：弹出原文 / 译文窗口；平铺原图：将译文直接覆盖在截图原文字的位置</source>
+        <translation>Result window: show original and translated text in a window; Overlay on image: draw the translation directly over the original text in the screenshot</translation>
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="1180"/>
@@ -2335,10 +2377,6 @@
         <location filename="../ui/settings.cpp" line="1854"/>
         <source>英文</source>
         <translation>English</translation>
-    </message>
-    <message>
-        <source>翻译</source>
-        <translation type="vanished">Translation</translation>
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="1869"/>
@@ -2947,6 +2985,42 @@
         <source>GIF 录制</source>
         <translation>GIF Recording</translation>
     </message>
+    <message>
+        <source>边写边译</source>
+        <translation>Live Translate</translation>
+    </message>
+    <message>
+        <source>转 PDF</source>
+        <translation>Convert to PDF</translation>
+    </message>
+    <message>
+        <source>文件转换</source>
+        <translation>File Conversion</translation>
+    </message>
+    <message>
+        <source>CSS 样式</source>
+        <translation>CSS style</translation>
+    </message>
+    <message>
+        <source>选择CSS</source>
+        <translation>Choose CSS</translation>
+    </message>
+    <message>
+        <source>未选择</source>
+        <translation>Not selected</translation>
+    </message>
+    <message>
+        <source>重置</source>
+        <translation>Reset</translation>
+    </message>
+    <message>
+        <source>未找到默认 CSS 样式</source>
+        <translation>Default CSS style not found</translation>
+    </message>
+    <message>
+        <source>程序目录的 documents 文件夹中未找到 pdf.css，请检查安装文件是否完整，或手动选择 CSS 样式。</source>
+        <translation>pdf.css was not found in the documents folder of the application directory. Please check that the installation is complete, or choose a CSS style manually.</translation>
+    </message>
 </context>
 <context>
     <name>ShelfWindow</name>
@@ -3141,8 +3215,8 @@
     </message>
     <message>
         <location filename="../ui/texttools.cpp" line="39"/>
-        <source>文字工具</source>
-        <translation>Text tools</translation>
+        <source>翻译</source>
+        <translation>Translate</translation>
     </message>
     <message>
         <location filename="../ui/texttools.cpp" line="72"/>
@@ -3165,9 +3239,8 @@
         <translation>Copy translation</translation>
     </message>
     <message>
-        <location filename="../ui/texttools.cpp" line="127"/>
-        <source>翻译</source>
-        <translation>Translate</translation>
+        <source>重试</source>
+        <translation>Retry</translation>
     </message>
     <message>
         <source>译为中文</source>
@@ -3367,8 +3440,8 @@
     </message>
     <message>
         <location filename="../core/translate.cpp" line="89"/>
-        <source>尚未配置 DeepL API Key，请在「设置 → 文字工具」中填写。</source>
-        <translation>DeepL API Key is not configured. Enter it under Settings → Text tools.</translation>
+        <source>尚未配置 DeepL API Key，请在「设置 → 翻译」中填写。</source>
+        <translation>DeepL API Key is not configured. Enter it under Settings → Translation.</translation>
     </message>
     <message>
         <source>其他翻译服务暂未接入，请在「设置 → 文字工具」中选择百度翻译。</source>
@@ -3380,8 +3453,8 @@
     </message>
     <message>
         <location filename="../core/translate.cpp" line="90"/>
-        <source>尚未配置百度翻译的 appid 与密钥，请在「设置 → 文字工具」中填写。</source>
-        <translation>Baidu Translate appid and secret key are not configured. Fill them in under Settings → Text tools.</translation>
+        <source>尚未配置百度翻译的 appid 与密钥，请在「设置 → 翻译」中填写。</source>
+        <translation>Baidu Translate appid and secret key are not configured. Fill them in under Settings → Translation.</translation>
     </message>
     <message>
         <location filename="../core/translate.cpp" line="126"/>
@@ -3548,6 +3621,14 @@
     <message>
         <source>停止 GIF 录制</source>
         <translation>Stop GIF Recording</translation>
+    </message>
+    <message>
+        <source>边写边译</source>
+        <translation>Live Translate</translation>
+    </message>
+    <message>
+        <source>转 PDF</source>
+        <translation>Convert to PDF</translation>
     </message>
 </context>
 <context>
@@ -3795,6 +3876,14 @@ Last %4</translation>
         <source>未开启</source>
         <translation>Off</translation>
     </message>
+    <message>
+        <source>边写边译</source>
+        <translation>Live Translate</translation>
+    </message>
+    <message>
+        <source>转 PDF</source>
+        <translation>Convert to PDF</translation>
+    </message>
 </context>
 <context>
     <name>LaunchDock</name>
@@ -4023,6 +4112,187 @@ Last %4</translation>
     <message>
         <source>写入回溯视频失败</source>
         <translation>Failed to write replay video</translation>
+    </message>
+</context>
+<context>
+    <name>PdfConvertWindow</name>
+    <message>
+        <source>转 PDF</source>
+        <translation>Convert to PDF</translation>
+    </message>
+    <message>
+        <source>CSS 样式</source>
+        <translation>CSS style</translation>
+    </message>
+    <message>
+        <source>未选择（默认样式；也可在文件同目录放置 pdf.css）</source>
+        <translation>None (default style; a pdf.css in the same folder also works)</translation>
+    </message>
+    <message>
+        <source>选择 CSS…</source>
+        <translation>Choose CSS…</translation>
+    </message>
+    <message>
+        <source>清除</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>CSS 可配置字体、字号、颜色、标题与代码块等格式（Qt 富文本 CSS 子集），对文本 / HTML / Markdown 生效；未选择时优先读取文件同目录的 pdf.css，否则使用内置默认样式。</source>
+        <translation>CSS configures fonts, sizes, colors, headings and code blocks (Qt rich-text CSS subset) for text / HTML / Markdown. If not selected, pdf.css in the same folder is used first, otherwise the built-in default style is used.</translation>
+    </message>
+    <message>
+        <source>选择文件…</source>
+        <translation>Choose files…</translation>
+    </message>
+    <message>
+        <source>拖入文件即可在原目录生成 PDF</source>
+        <translation>Drop files to create PDFs in the same folder</translation>
+    </message>
+    <message>
+        <source>转换记录</source>
+        <translation>Conversion log</translation>
+    </message>
+    <message>
+        <source>选择要转换为 PDF 的文件</source>
+        <translation>Choose files to convert to PDF</translation>
+    </message>
+    <message>
+        <source>图片 (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff *.svg);;文本与网页 (*.txt *.log *.md *.markdown *.html *.htm *.json *.xml *.csv *.ini *.yml *.yaml);;所有文件 (*)</source>
+        <translation>Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.tif *.tiff *.svg);;Text &amp; web (*.txt *.log *.md *.markdown *.html *.htm *.json *.xml *.csv *.ini *.yml *.yaml);;All files (*)</translation>
+    </message>
+    <message>
+        <source>选择 CSS 样式文件</source>
+        <translation>Choose CSS stylesheet</translation>
+    </message>
+    <message>
+        <source>CSS 样式表 (*.css);;所有文件 (*)</source>
+        <translation>CSS stylesheets (*.css);;All files (*)</translation>
+    </message>
+    <message>
+        <source>已选择 CSS 样式文件</source>
+        <translation>CSS stylesheet selected</translation>
+    </message>
+    <message>
+        <source>已清除 CSS，使用默认样式</source>
+        <translation>CSS cleared; using the default style</translation>
+    </message>
+    <message>
+        <source>已完成 %1 / %2 个文件</source>
+        <translation>Completed %1 / %2 files</translation>
+    </message>
+    <message>
+        <source>✗ 跳过不存在的文件：%1</source>
+        <translation>✗ Skipped missing file: %1</translation>
+    </message>
+    <message>
+        <source>✗ %1：已是 PDF，无需转换</source>
+        <translation>✗ %1: already a PDF</translation>
+    </message>
+    <message>
+        <source>无法读取文本内容</source>
+        <translation>Unable to read text content</translation>
+    </message>
+    <message>
+        <source>✗ %1：不支持的文件类型</source>
+        <translation>✗ %1: unsupported file type</translation>
+    </message>
+    <message>
+        <source>✗ %1：%2</source>
+        <translation>✗ %1: %2</translation>
+    </message>
+    <message>
+        <source>生成 PDF 失败</source>
+        <translation>Failed to create PDF</translation>
+    </message>
+    <message>
+        <source>✓ 已生成：%1</source>
+        <translation>✓ Created: %1</translation>
+    </message>
+    <message>
+        <source>无法写入 PDF 文件</source>
+        <translation>Unable to write the PDF file</translation>
+    </message>
+    <message>
+        <source>无法读取图片：%1</source>
+        <translation>Unable to read image: %1</translation>
+    </message>
+    <message>
+        <source>无法创建 PDF 文件</source>
+        <translation>Unable to create the PDF file</translation>
+    </message>
+    <message>
+        <source>所有文件 (*)</source>
+        <translation>All files (*)</translation>
+    </message>
+    <message>
+        <source>无法转换该文档（可安装 LibreOffice 或 Microsoft Office）</source>
+        <translation>Unable to convert this document (install LibreOffice or Microsoft Office)</translation>
+    </message>
+    <message>
+        <source>无法读取 DOCX 文档内容</source>
+        <translation>Unable to read the DOCX document content</translation>
+    </message>
+    <message>
+        <source>LibreOffice 转换失败</source>
+        <translation>LibreOffice conversion failed</translation>
+    </message>
+    <message>
+        <source>LibreOffice 未生成 PDF</source>
+        <translation>LibreOffice did not produce a PDF</translation>
+    </message>
+    <message>
+        <source>无法调用 Microsoft Office 转换</source>
+        <translation>Unable to run Microsoft Office conversion</translation>
+    </message>
+    <message>
+        <source>Microsoft Office 转换超时</source>
+        <translation>Microsoft Office conversion timed out</translation>
+    </message>
+    <message>
+        <source>Microsoft Office 转换失败或未安装</source>
+        <translation>Microsoft Office conversion failed or Office is not installed</translation>
+    </message>
+    <message>
+        <source>✗ %1：无法转换（不支持的文件类型）</source>
+        <translation>✗ %1: cannot convert (unsupported file type)</translation>
+    </message>
+</context>
+<context>
+    <name>PdfDropZone</name>
+    <message>
+        <source>将文件拖到这里，或点击选择文件</source>
+        <translation>Drop files here, or click to choose files</translation>
+    </message>
+</context>
+<context>
+    <name>LiveTranslateWindow</name>
+    <message>
+        <source>边写边译</source>
+        <translation>Live Translate</translation>
+    </message>
+    <message>
+        <source>输入需要翻译的内容…</source>
+        <translation>Type text to translate…</translation>
+    </message>
+    <message>
+        <source>复制</source>
+        <translation>Copy</translation>
+    </message>
+    <message>
+        <source>已复制</source>
+        <translation>Copied</translation>
+    </message>
+    <message>
+        <source>自动检测</source>
+        <translation>Auto Detect</translation>
+    </message>
+    <message>
+        <source>中文</source>
+        <translation>Chinese</translation>
+    </message>
+    <message>
+        <source>英文</source>
+        <translation>English</translation>
     </message>
 </context>
 </TS>

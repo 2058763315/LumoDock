@@ -5,7 +5,7 @@ CONFIG += c++17
 # 应用名与产物
 TARGET = LumoDock
 TEMPLATE = app
-VERSION = 2.0.0
+VERSION = 2.0.1
 
 DEFINES += QT_DEPRECATED_WARNINGS
 
@@ -43,6 +43,8 @@ SOURCES += \
     ui/screenshot.cpp \
     ui/record.cpp \
     ui/texttools.cpp \
+    ui/livetranslate.cpp \
+    ui/pdfconvert.cpp \
     ui/viewer.cpp \
     ui/dialog.cpp \
     ui/colorpicker.cpp \
@@ -76,6 +78,8 @@ HEADERS += \
     ui/screenshot.h \
     ui/record.h \
     ui/texttools.h \
+    ui/livetranslate.h \
+    ui/pdfconvert.h \
     ui/viewer.h \
     ui/dialog.h \
     ui/colorpicker.h \

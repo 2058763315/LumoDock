@@ -54,6 +54,7 @@ private:
     QLabel *status_ = nullptr;
     QPushButton *copyBtn_ = nullptr;
     QPushButton *copyTranslatedBtn_ = nullptr;
+    QPushButton *retryBtn_ = nullptr;
     QPushButton *translateBtn_ = nullptr;
 
     QString translatedText_;

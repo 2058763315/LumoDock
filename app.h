@@ -26,6 +26,8 @@ class ImageViewer;
 class SideDock;
 class LaunchDock;
 class CollageWindow;
+class LiveTranslateWindow;
+class PdfConvertWindow;
 class PanelWindow;
 class CaptureItem;
 class ScreenshotOverlay;
@@ -70,6 +72,8 @@ private:
     void onColorHistory();
     void onCollage();
     void onColorPicker();
+    void onLiveTranslate();
+    void onPdfConvert(const QStringList &files);
     void onSettings();
     ImageViewer *ensureViewer();
     void applyTheme(const QString &id);
@@ -103,6 +107,8 @@ private:
     RecordingsWindow *recordingsWin_ = nullptr;
     ColorHistoryWindow *colorHistoryWin_ = nullptr;
     CollageWindow *collageWin_ = nullptr;
+    PdfConvertWindow *pdfWin_ = nullptr;
+    LiveTranslateWindow *liveTranslate_ = nullptr;
     SideDock *sideDock_ = nullptr;
     LaunchDock *launchDock_ = nullptr;
     SettingsDialog *settings_ = nullptr;

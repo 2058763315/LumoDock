@@ -21,7 +21,7 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("LumoDock"));
-    QApplication::setApplicationVersion(QStringLiteral("2.0.0"));
+    QApplication::setApplicationVersion(QStringLiteral("2.0.1"));
     QApplication::setApplicationDisplayName(QStringLiteral("灵坞 LumoDock"));
     QApplication::setOrganizationName(QStringLiteral("LumoDock"));
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/app.ico")));

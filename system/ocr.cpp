@@ -6,6 +6,7 @@
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QStandardPaths>
+#include <QStringList>
 #include <QTimer>
 #include <QUuid>
 
@@ -64,7 +65,24 @@ try {
     foreach ($line in $result.Lines) {
         # 引擎在中文里按字切词并插入空格，这里去掉中日韩字符之间的空白
         $t = [regex]::Replace($line.Text, '(?<=[\u3400-\u9fff\uf900-\ufaff])\s+(?=[\u3400-\u9fff\uf900-\ufaff])', '')
-        $lines += $t
+        if (-not $t) { continue }
+        $minX = 1e12; $minY = 1e12; $maxX = -1e12; $maxY = -1e12
+        foreach ($word in $line.Words) {
+            $r = $word.BoundingRect
+            if ($r.X -lt $minX) { $minX = $r.X }
+            if ($r.Y -lt $minY) { $minY = $r.Y }
+            $rx = $r.X + $r.Width
+            $ry = $r.Y + $r.Height
+            if ($rx -gt $maxX) { $maxX = $rx }
+            if ($ry -gt $maxY) { $maxY = $ry }
+        }
+        if ($maxX -le $minX -or $maxY -le $minY) { continue }
+        $t = $t -replace "`t", ' '
+        $x = [int][math]::Round($minX)
+        $y = [int][math]::Round($minY)
+        $w = [int][math]::Round($maxX - $minX)
+        $h = [int][math]::Round($maxY - $minY)
+        $lines += ("$x`t$y`t$w`t$h`t$t")
     }
     [Console]::Out.Write(($lines -join "`r`n"))
 }
@@ -107,6 +125,34 @@ bool containsCjk(const QString &text)
     }
     if (cjk < 2 || total == 0) return false;
     return cjk * 100 >= total * 15;
+}
+
+// 解析脚本输出：每行「x\ty\tw\th\t文字」，坐标换算回原图像素
+QVector<OcrTextLine> parseOcrOutput(const QString &output, qreal scale)
+{
+    QVector<OcrTextLine> lines;
+    QString normalized = output;
+    normalized.replace(QLatin1Char('\r'), QLatin1Char('\n'));
+    const QStringList rows = normalized.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    const qreal s = scale > 0.01 ? scale : 1.0;
+    for (const QString &row : rows) {
+        const QStringList parts = row.split(QLatin1Char('\t'));
+        if (parts.size() < 5) {
+            const QString text = row.trimmed();
+            if (!text.isEmpty()) lines.append(OcrTextLine{ text, QRectF() });
+            continue;
+        }
+        bool okX = false, okY = false, okW = false, okH = false;
+        const qreal x = parts.at(0).toDouble(&okX);
+        const qreal y = parts.at(1).toDouble(&okY);
+        const qreal w = parts.at(2).toDouble(&okW);
+        const qreal h = parts.at(3).toDouble(&okH);
+        const QString text = parts.mid(4).join(QLatin1Char('\t')).trimmed();
+        if (text.isEmpty()) continue;
+        if (!(okX && okY && okW && okH) || w <= 0 || h <= 0) continue;
+        lines.append(OcrTextLine{ text, QRectF(x / s, y / s, w / s, h / s) });
+    }
+    return lines;
 }
 
 } // namespace
@@ -169,10 +215,14 @@ void OcrRunner::recognize(const QImage &image, int languageMode)
     }
 
     // 很小的截图放大后识别率更稳（实测常规尺寸不需要放大，避免拖慢识别）
-    image_ = image.width() < 700
-        ? image.scaled(image.width() * 2, image.height() * 2,
-                       Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-        : image;
+    if (image.width() < 700) {
+        scale_ = 2.0;
+        image_ = image.scaled(image.width() * 2, image.height() * 2,
+                              Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    } else {
+        scale_ = 1.0;
+        image_ = image;
+    }
     mode_ = languageMode;
     stage_ = 0;
 
@@ -237,7 +287,13 @@ bool OcrRunner::startProcess(const QString &imagePath, const QString &languageTa
             return;
         }
 
-        const QString text = output_.trimmed();
+        const QVector<OcrTextLine> lines = parseOcrOutput(output_, scale_);
+        QString text;
+        for (const OcrTextLine &line : lines) {
+            if (line.text.isEmpty()) continue;
+            if (!text.isEmpty()) text += QLatin1Char('\n');
+            text += line.text;
+        }
         // 自动模式先用中文引擎；结果里几乎没有中文时改用英文引擎重识别，
         // 英文引擎对英文字母的识别准确率明显高于中文引擎。
         if (mode_ == 0 && stage_ == 0 && !containsCjk(text)) {
@@ -254,6 +310,7 @@ bool OcrRunner::startProcess(const QString &imagePath, const QString &languageTa
             emit failed(tr("未识别到文字。"));
             return;
         }
+        emit linesRecognized(lines, text);
         emit finished(text);
     });
     connect(process_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {

@@ -27,6 +27,8 @@
 #include "sidedock.h"
 #include "launchdock.h"
 #include "panels.h"
+#include "livetranslate.h"
+#include "pdfconvert.h"
 #include "record.h"
 #include "settings.h"
 #include "screenshot.h"
@@ -206,6 +208,8 @@ void AppController::stop()
     if (textsWin_) { textsWin_->hide(); textsWin_->deleteLater(); textsWin_ = nullptr; }
     if (recordingsWin_) { recordingsWin_->hide(); recordingsWin_->deleteLater(); recordingsWin_ = nullptr; }
     if (collageWin_) { collageWin_->hide(); collageWin_->deleteLater(); collageWin_ = nullptr; }
+    if (pdfWin_) { pdfWin_->hide(); pdfWin_->deleteLater(); pdfWin_ = nullptr; }
+    if (liveTranslate_) { liveTranslate_->hide(); liveTranslate_->deleteLater(); liveTranslate_ = nullptr; }
     if (settings_) { settings_->hide(); settings_->deleteLater(); settings_ = nullptr; }
     if (viewer_) { viewer_->hide(); viewer_->deleteLater(); viewer_ = nullptr; }
 }
@@ -242,6 +246,9 @@ void AppController::connectAll()
         connect(sideDock_, &SideDock::recordRequested, this, &AppController::onRecordShortcut);
         connect(sideDock_, &SideDock::gifRequested, this, &AppController::onGifShortcut);
         connect(sideDock_, &SideDock::colorPickerRequested, this, &AppController::onColorPicker);
+        connect(sideDock_, &SideDock::liveTranslateRequested, this, &AppController::onLiveTranslate);
+        connect(sideDock_, &SideDock::pdfConvertRequested, this, [this]{ onPdfConvert(QStringList()); });
+        connect(sideDock_, &SideDock::pdfFilesDropped, this, &AppController::onPdfConvert);
         connect(sideDock_, &SideDock::replayRequested, this, [this](int seconds){
             saveReplayClip(seconds);
         });
@@ -315,6 +322,8 @@ void AppController::connectAll()
     connect(tray_, &TrayController::gifRequested, this, &AppController::onGifShortcut);
     connect(tray_, &TrayController::colorPickerRequested, this, &AppController::onColorPicker);
     connect(tray_, &TrayController::collageRequested, this, &AppController::onCollage);
+    connect(tray_, &TrayController::liveTranslateRequested, this, &AppController::onLiveTranslate);
+    connect(tray_, &TrayController::pdfConvertRequested, this, [this]{ onPdfConvert(QStringList()); });
     connect(tray_, &TrayController::openFolderRequested, this, [this]{
         QDir().mkpath(store_->inbox);
         QDesktopServices::openUrl(QUrl::fromLocalFile(store_->inbox));
@@ -540,6 +549,29 @@ void AppController::onCollage()
     showPanelBesideDock(collageWin_);
 }
 
+void AppController::onLiveTranslate()
+{
+    ensurePanels();
+    if (!liveTranslate_) {
+        liveTranslate_ = new LiveTranslateWindow(store_);
+        connect(liveTranslate_, &PanelWindow::hidden, this, &AppController::syncShelfHold);
+    }
+    showPanelBesideDock(liveTranslate_);
+}
+
+void AppController::onPdfConvert(const QStringList &files)
+{
+    ensurePanels();
+    if (!pdfWin_) return;
+    if (files.isEmpty()) {
+        // 点击快捷菜单入口：打开转 PDF 窗口
+        showPanelBesideDock(pdfWin_);
+        return;
+    }
+    // 文件拖到快捷菜单：直接转换，不自动打开窗口，也不弹系统通知
+    pdfWin_->convertFiles(files);
+}
+
 void AppController::onColorPicker()
 {
     if (colorPicker_ && colorPicker_->isVisible()) return;
@@ -595,6 +627,8 @@ void AppController::onSettings()
             if (recordingsWin_) recordingsWin_->refreshUiMode();
             if (colorHistoryWin_) colorHistoryWin_->refreshUiMode();
             if (collageWin_) collageWin_->refreshUiMode();
+            if (pdfWin_) pdfWin_->refreshUiMode();
+            if (liveTranslate_) liveTranslate_->refreshUiMode();
             if (tray_) tray_->refreshUiMode();
         });
         connect(settings_, &SettingsDialog::themeSelected,
@@ -868,6 +902,8 @@ void AppController::applyAppearanceMode(int mode)
     if (recordingsWin_) recordingsWin_->refreshUiMode();
     if (colorHistoryWin_) colorHistoryWin_->refreshUiMode();
     if (collageWin_) collageWin_->refreshUiMode();
+    if (pdfWin_) pdfWin_->refreshUiMode();
+    if (liveTranslate_) liveTranslate_->refreshUiMode();
     if (tray_) tray_->refreshUiMode();
 
     if (visible) {
@@ -1012,6 +1048,11 @@ void AppController::ensurePanels()
         connect(collageWin_, &PanelWindow::hidden, this, &AppController::syncShelfHold);
         collageWin_->winId();
     }
+    if (!pdfWin_) {
+        pdfWin_ = new PdfConvertWindow(store_);
+        connect(pdfWin_, &PanelWindow::hidden, this, &AppController::syncShelfHold);
+        pdfWin_->winId();
+    }
 }
 
 void AppController::showPanelBesideDock(PanelWindow *panel)
@@ -1024,6 +1065,8 @@ void AppController::showPanelBesideDock(PanelWindow *panel)
     if (recordingsWin_ && recordingsWin_ != panel) recordingsWin_->hide();
     if (colorHistoryWin_ && colorHistoryWin_ != panel) colorHistoryWin_->hide();
     if (collageWin_ && collageWin_ != panel) collageWin_->hide();
+    if (pdfWin_ && pdfWin_ != panel) pdfWin_->hide();
+    if (liveTranslate_ && liveTranslate_ != panel) liveTranslate_->hide();
 
     // 以鼠标所在屏幕为基准：绳子恰好在该屏展开时贴在工具托板旁，
     // 否则在该屏右上角兜底，保证多屏下呼出的面板落在鼠标当前所在的屏幕

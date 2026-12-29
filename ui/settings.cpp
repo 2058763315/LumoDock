@@ -1052,6 +1052,7 @@ SettingsDialog::SettingsDialog(StateStore *store, QWidget *parent)
     addPage(&SettingsDialog::buildFeatures);
     addPage(&SettingsDialog::buildRecord);
     addPage(&SettingsDialog::buildTextTools);
+    addPage(&SettingsDialog::buildFileConvert);
     addPage(&SettingsDialog::buildShortcuts);
     addPage(&SettingsDialog::buildAppearance);
     addPage(&SettingsDialog::buildData);
@@ -1186,6 +1187,8 @@ void SettingsDialog::syncFromState()
     syncCheck(ropeGifCheck_, store_->state.ropeShowGif);
     syncCheck(ropeColorPickerCheck_, store_->state.ropeShowColorPicker);
     syncCheck(ropeReplayCheck_, store_->state.ropeShowReplay);
+    syncCheck(ropeTranslateCheck_, store_->state.ropeShowLiveTranslate);
+    syncCheck(ropePdfCheck_, store_->state.ropeShowPdf);
     updateRopeMenuGroupState();
 
     syncSegmented(sizeGroup_, store_->state.cardSize);
@@ -1244,6 +1247,8 @@ void SettingsDialog::syncFromState()
 
     syncSegmented(ocrLangGroup_, store_->state.ocrLanguage);
     syncSegmented(translateGroup_, store_->state.translateProvider);
+    syncSegmented(translateModeGroup_, store_->state.translateOverlay ? 1 : 0);
+    updateConvertCssDisplay();
     updateTranslateFieldsEnabled();
     if (translateAppIdEdit_) {
         const QSignalBlocker b(translateAppIdEdit_);
@@ -1273,8 +1278,8 @@ QWidget *SettingsDialog::buildNav()
     navGroup_ = new QButtonGroup(this);
     navGroup_->setExclusive(true);
 
-    const QStringList items = {tr("功能"), tr("录屏"), tr("文字工具"), tr("快捷键"), tr("外观"),
-                               tr("数据"), tr("其他"), tr("关于")};
+    const QStringList items = {tr("功能"), tr("录屏"), tr("翻译"), tr("文件转换"), tr("快捷键"),
+                               tr("外观"), tr("数据"), tr("其他"), tr("关于")};
     for (int i = 0; i < items.size(); ++i) {
         auto *btn = new QPushButton(items.at(i), nav);
         btn->setObjectName(QStringLiteral("navBtn"));
@@ -1663,6 +1668,8 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
             ropeGifCheck_ = addSubRow(tr("GIF 录制"), store_->state.ropeShowGif);
             ropeReplayCheck_ = addSubRow(tr("回溯录制"), store_->state.ropeShowReplay);
             ropeColorPickerCheck_ = addSubRow(tr("取色器"), store_->state.ropeShowColorPicker);
+            ropeTranslateCheck_ = addSubRow(tr("边写边译"), store_->state.ropeShowLiveTranslate);
+            ropePdfCheck_ = addSubRow(tr("转 PDF"), store_->state.ropeShowPdf);
             ropeSettingsCheck_ = addSubRow(tr("设置"), store_->state.ropeShowSettings);
 
             auto menuBoxes = [this]{
@@ -1670,7 +1677,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
                                              ropeRecordingsCheck_, ropeColorHistoryCheck_,
                                              ropeCollageCheck_, ropeCaptureCheck_, ropeRecordCheck_,
                                              ropeGifCheck_, ropeReplayCheck_, ropeColorPickerCheck_,
-                                             ropeSettingsCheck_ };
+                                             ropeTranslateCheck_, ropePdfCheck_, ropeSettingsCheck_ };
             };
             auto bindSub = [this, menuBoxes](QCheckBox *box, bool SavedState::*field) {
                 connect(box, &QCheckBox::clicked, this, [this, field, menuBoxes](bool v){
@@ -1698,6 +1705,8 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
             bindSub(ropeGifCheck_, &SavedState::ropeShowGif);
             bindSub(ropeReplayCheck_, &SavedState::ropeShowReplay);
             bindSub(ropeColorPickerCheck_, &SavedState::ropeShowColorPicker);
+            bindSub(ropeTranslateCheck_, &SavedState::ropeShowLiveTranslate);
+            bindSub(ropePdfCheck_, &SavedState::ropeShowPdf);
             bindSub(ropeSettingsCheck_, &SavedState::ropeShowSettings);
 
             connect(ropeMenuGroup_, &QButtonGroup::idClicked, this,
@@ -1712,10 +1721,12 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
                                                &SavedState::ropeShowGif,
                                                &SavedState::ropeShowReplay,
                                                &SavedState::ropeShowColorPicker,
+                                               &SavedState::ropeShowLiveTranslate,
+                                               &SavedState::ropeShowPdf,
                                                &SavedState::ropeShowSettings };
-                bool values[11] = { false, false, false, false, false, false, false, false, false, false, false };
+                bool values[13] = { false, false, false, false, false, false, false, false, false, false, false, false, false };
                 if (id == 0) {
-                    for (int i = 0; i < 11; ++i) values[i] = true;
+                    for (int i = 0; i < 13; ++i) values[i] = true;
                     ropeMenuCustomSelected_ = false;
                 } else if (id == 1) {
                     // 自定义保留当前细项组合，只切换一级状态并允许继续调整。
@@ -1725,7 +1736,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
                 } else {
                     ropeMenuCustomSelected_ = false;
                 }
-                for (int i = 0; i < 11; ++i) {
+                for (int i = 0; i < 13; ++i) {
                     if (!boxes[i]) continue;
                     const QSignalBlocker block(boxes[i]);
                     boxes[i]->setChecked(values[i]);
@@ -2091,7 +2102,8 @@ void SettingsDialog::updateRopeMenuGroupState()
     const QVector<QCheckBox *> boxes = {
         ropeBasketCheck_, ropeTextsCheck_, ropeRecordingsCheck_, ropeColorHistoryCheck_,
         ropeCollageCheck_, ropeCaptureCheck_, ropeRecordCheck_, ropeGifCheck_,
-        ropeReplayCheck_, ropeColorPickerCheck_, ropeSettingsCheck_
+        ropeReplayCheck_, ropeColorPickerCheck_, ropeTranslateCheck_, ropePdfCheck_,
+        ropeSettingsCheck_
     };
     bool allOn = true;
     bool allOff = true;
@@ -2691,6 +2703,8 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
         });
     } else if (watched == recordPathLabel_ && event->type() == QEvent::Resize) {
         refreshRecordPathLabel();
+    } else if (watched == convertCssLabel_ && event->type() == QEvent::Resize) {
+        refreshConvertCssLabel();
     } else if ((watched == hotkeyLine_ || watched == captureHotkeyLine_
                 || watched == recordHotkeyLine_ || watched == pickerHotkeyLine_
                 || watched == gifHotkeyLine_)
@@ -2793,8 +2807,8 @@ void SettingsDialog::applyHotkeyPlaceholder(QKeySequenceEdit *edit)
 
 void SettingsDialog::buildTextTools(QVBoxLayout *root)
 {
-    // ---- 文字识别 ----
-    auto *title = makeSectionTitle(tr("文字工具"), this);
+    // ---- 翻译 ----
+    auto *title = makeSectionTitle(tr("翻译"), this);
     root->addWidget(title);
     root = addSectionCard(root);
 
@@ -2814,6 +2828,27 @@ void SettingsDialog::buildTextTools(QVBoxLayout *root)
             const int mode = ocrLangGroup_->button(id)->property("segData").toInt();
             if (store_->state.ocrLanguage == mode) return;
             store_->state.ocrLanguage = mode;
+            store_->save();
+        });
+    }
+
+    // 翻译结果显示方式：窗口对照（原有模式）/ 平铺原图（译文直接覆盖在截图原文字位置）
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("翻译结果"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("窗口对照：弹出原文 / 译文窗口；平铺原图：将译文直接覆盖在截图原文字的位置"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        translateModeGroup_ = makeSegmented(row, this,
+            {{tr("窗口对照"), 0}, {tr("平铺原图"), 1}},
+            store_->state.translateOverlay ? 1 : 0);
+        root->addLayout(row);
+        connect(translateModeGroup_, &QButtonGroup::idClicked, this, [this](int id){
+            const int mode = translateModeGroup_->button(id)->property("segData").toInt();
+            if ((store_->state.translateOverlay ? 1 : 0) == mode) return;
+            store_->state.translateOverlay = (mode == 1);
             store_->save();
         });
     }
@@ -2970,6 +3005,111 @@ void SettingsDialog::updateTranslateFieldsEnabled()
     const bool baidu = store_->state.translateProvider == QLatin1String("baidu");
     if (translateBaiduBox_) translateBaiduBox_->setVisible(baidu);
     if (translateDeeplBox_) translateDeeplBox_->setVisible(!baidu);
+}
+
+static QString bundledPdfCssPath()
+{
+    return QDir::toNativeSeparators(
+        QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("documents/pdf.css")));
+}
+
+void SettingsDialog::buildFileConvert(QVBoxLayout *root)
+{
+    root->addWidget(makeSectionTitle(tr("文件转换"), this));
+    QVBoxLayout *card = addSectionCard(root);
+    const QString muted = QStringLiteral("color:%1;font-size:12px;")
+        .arg(UiMode::pick(QStringLiteral("#6B7788"), QStringLiteral("#9AA5B8")));
+
+    // 第一行：CSS 样式 + 右侧「选择CSS」
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("CSS 样式"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        auto *cssBtn = new SettingsButton(tr("选择CSS"), this);
+        cssBtn->setCursor(Qt::PointingHandCursor);
+        row->addWidget(cssBtn);
+
+        auto *container = new QWidget(this);
+        container->setLayout(row);
+        if (standardRowHeight_ > 0) container->setFixedHeight(standardRowHeight_);
+        card->addWidget(container);
+
+        connect(cssBtn, &QPushButton::clicked, this, [this]{
+            const QString path = AppDialog::getOpenFileName(
+                this, tr("选择 CSS 样式文件"), QCoreApplication::applicationDirPath(),
+                tr("CSS 样式表 (*.css);;所有文件 (*)"));
+            if (path.isEmpty()) return;
+            store_->state.pdfCssPath = QDir::toNativeSeparators(path);
+            store_->save();
+            updateConvertCssDisplay();
+        });
+    }
+
+    // 第二行：二级设置（与录屏「保存位置」路径一致，往里收），显示当前 CSS 路径或「未选择」，右侧「重置」
+    {
+        auto *detailBox = new QWidget(this);
+        auto *detailLayout = new QHBoxLayout(detailBox);
+        detailLayout->setContentsMargins(16, 0, 0, 0);
+        detailLayout->setSpacing(10);
+
+        convertCssLabel_ = new QLabel(detailBox);
+        convertCssLabel_->setStyleSheet(muted);
+        convertCssLabel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        convertCssLabel_->installEventFilter(this);
+        detailLayout->addWidget(convertCssLabel_, 1);
+
+        auto *resetBtn = new SettingsButton(tr("重置"), this);
+        resetBtn->setCursor(Qt::PointingHandCursor);
+        detailLayout->addWidget(resetBtn);
+        card->addWidget(detailBox);
+
+        connect(resetBtn, &QPushButton::clicked, this, [this]{
+            const QString def = bundledPdfCssPath();
+            if (QFileInfo::exists(def)) {
+                store_->state.pdfCssPath = def;
+                store_->save();
+                updateConvertCssDisplay();
+                return;
+            }
+            QMessageBox::information(
+                this, tr("未找到默认 CSS 样式"),
+                tr("程序目录的 documents 文件夹中未找到 pdf.css，请检查安装文件是否完整，或手动选择 CSS 样式。"));
+            if (!store_->state.pdfCssPath.isEmpty()) {
+                store_->state.pdfCssPath.clear();
+                store_->save();
+            }
+            updateConvertCssDisplay();
+        });
+    }
+
+    updateConvertCssDisplay();
+}
+
+void SettingsDialog::updateConvertCssDisplay()
+{
+    if (!convertCssLabel_) return;
+    QString path = store_ ? store_->state.pdfCssPath : QString();
+    if (path.isEmpty()) {
+        // 未选择时读取程序目录下的默认模板 documents/pdf.css
+        const QString def = bundledPdfCssPath();
+        if (QFileInfo::exists(def)) path = def;
+    }
+    convertCssPathFull_ = path.isEmpty() ? tr("未选择") : QDir::toNativeSeparators(path);
+    refreshConvertCssLabel();
+}
+
+void SettingsDialog::refreshConvertCssLabel()
+{
+    if (!convertCssLabel_) return;
+    const int width = qMax(90, convertCssLabel_->width());
+    const QString elided = convertCssLabel_->fontMetrics().elidedText(
+        convertCssPathFull_, Qt::ElideMiddle, width);
+    if (elided != convertCssLabel_->text()) convertCssLabel_->setText(elided);
+    convertCssLabel_->setToolTip(
+        convertCssPathFull_ == tr("未选择") ? QString() : convertCssPathFull_);
 }
 
 void SettingsDialog::buildShortcuts(QVBoxLayout *root)

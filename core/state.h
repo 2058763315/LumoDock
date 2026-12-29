@@ -78,6 +78,8 @@ struct SavedState {
     QString translateAppId        = builtinTranslateAppId();  // 百度翻译开放平台 appid（默认内置）
     QString translateKey          = builtinTranslateKey();    // 百度翻译密钥（默认内置）
     QString translateDeeplKey;                                // DeepL API Key（用户自行填写）
+    bool   translateOverlay       = false; // 截图翻译结果：false 窗口对照 / true 平铺覆盖在原图文字位置
+    QString pdfCssPath;                       // 转 PDF 使用的 CSS 样式文件（空 = 内置默认样式 / 同目录 pdf.css）
     bool   autoClean              = false;  // 自动清理：超出上限时移除最早的图片 / 文字
     int    imageLimit             = 200;    // 图片上限（挂绳 + 篮子合计）
     int    textLimit              = 500;    // 文字笔记上限
@@ -96,6 +98,8 @@ struct SavedState {
     bool   ropeShowGif             = true;
     bool   ropeShowColorPicker     = true;
     bool   ropeShowReplay          = true;
+    bool   ropeShowLiveTranslate   = true;
+    bool   ropeShowPdf             = true;
     bool   ropeShowSettings        = true;
     QStringList images;                    // 挂绳的图片路径（最近 50）
     QStringList collection;                // 已收集的全部图片路径

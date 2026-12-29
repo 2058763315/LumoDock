@@ -4,6 +4,8 @@
 #include "state.h"
 #include "scrollstitcher.h"
 #include "texttools.h"
+#include "ocr.h"
+#include "translate.h"
 #include "win32.h"
 
 #include <QAbstractButton>
@@ -24,6 +26,7 @@
 #include <QGridLayout>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QHash>
 #include <QKeyEvent>
 #include <QKeySequence>
 #include <QLabel>
@@ -59,6 +62,83 @@ constexpr int kHandleSize = 12;
 constexpr int kMinimumSelection = 4;
 constexpr qreal kMosaicBrushSize = 28.0;
 constexpr qreal kStickerDefaultSize = 112.0;
+
+// 根据原文决定译入语言：中文为主译成英文，其余译成中文
+QString translateTargetLanguageFor(const QString &text)
+{
+    int cjk = 0;
+    int total = 0;
+    for (const QChar ch : text) {
+        if (ch.isSpace()) continue;
+        ++total;
+        const ushort u = ch.unicode();
+        if ((u >= 0x3400 && u <= 0x9FFF) || (u >= 0xF900 && u <= 0xFAFF)) ++cjk;
+    }
+    return (total > 0 && cjk * 2 >= total) ? QStringLiteral("en") : QStringLiteral("zh");
+}
+
+// 取文字块中出现次数最多的量化颜色作为底色，避免把深色文字本身算进平均
+QColor overlayBackgroundColor(const QImage &image, const QRect &rect)
+{
+    struct Bucket { int count = 0; int r = 0; int g = 0; int b = 0; };
+    QHash<int, Bucket> buckets;
+    const int stepX = qMax(1, rect.width() / 40);
+    const int stepY = qMax(1, rect.height() / 24);
+    for (int y = rect.top(); y <= rect.bottom(); y += stepY) {
+        for (int x = rect.left(); x <= rect.right(); x += stepX) {
+            const QColor c = image.pixelColor(x, y);
+            const int key = ((c.red() >> 4) << 8) | ((c.green() >> 4) << 4) | (c.blue() >> 4);
+            Bucket &bucket = buckets[key];
+            ++bucket.count;
+            bucket.r += c.red();
+            bucket.g += c.green();
+            bucket.b += c.blue();
+        }
+    }
+    const Bucket *best = nullptr;
+    for (auto it = buckets.constBegin(); it != buckets.constEnd(); ++it) {
+        if (!best || it.value().count > best->count) best = &it.value();
+    }
+    if (!best || best->count <= 0) return QColor("#FFFFFF");
+    return QColor(best->r / best->count, best->g / best->count, best->b / best->count);
+}
+
+// 用译文覆盖 OCR 行对应的原文字区域：先以底色盖住原文，再按区域大小缩放 / 换行绘制译文
+void drawOverlayTranslationBlock(QImage &image, const QRectF &rawRect, const QString &text)
+{
+    if (image.isNull() || rawRect.isEmpty() || text.trimmed().isEmpty()) return;
+    QRect rect = rawRect.toAlignedRect().adjusted(-3, -2, 3, 2).intersected(image.rect());
+    if (rect.width() < 6 || rect.height() < 6) return;
+
+    const QColor bg = overlayBackgroundColor(image, rect);
+    QPainter p(&image);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHint(QPainter::TextAntialiasing);
+    p.fillRect(rect, bg);
+
+    const qreal luminance = 0.299 * bg.red() + 0.587 * bg.green() + 0.114 * bg.blue();
+    const QColor ink = luminance > 150 ? QColor("#1F2329") : QColor("#FFFFFF");
+
+    QFont base = QApplication::font();
+    const int startPixel = qBound(10, qRound(rect.height() * 0.74), 48);
+    QFont font = base;
+    font.setPixelSize(8);
+    const QRectF textRect(rect.left() + 2, rect.top(), rect.width() - 4, rect.height());
+    for (int pixel = startPixel; pixel >= 8; --pixel) {
+        QFont trial = base;
+        trial.setPixelSize(pixel);
+        const QFontMetricsF fm(trial);
+        const QRectF bounds = fm.boundingRect(
+            QRectF(0, 0, textRect.width(), 10000.0), Qt::AlignLeft | Qt::TextWordWrap, text);
+        if (bounds.height() <= rect.height() + 0.5) {
+            font = trial;
+            break;
+        }
+    }
+    p.setFont(font);
+    p.setPen(ink);
+    p.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter | Qt::TextWordWrap, text);
+}
 
 qreal annotationWidth(int index)
 {
@@ -2561,6 +2641,8 @@ ScreenshotOverlay::ScreenshotOverlay(StateStore *store, const QImage &editImage,
 ScreenshotOverlay::~ScreenshotOverlay()
 {
     if (longShotWheel_) longShotWheel_->stop();
+    if (translateOcr_) translateOcr_->cancel();
+    if (translateTranslator_) translateTranslator_->cancel();
 }
 
 void ScreenshotOverlay::captureScreens()
@@ -3124,6 +3206,7 @@ void ScreenshotOverlay::clearSelection()
         smudgeTimer_ = nullptr;
     }
     autoWindowSelection_ = false;
+    clearTranslationOverlay();
     selection_ = QRect();
     annotations_.clear();
     redoAnnotations_.clear();
@@ -3164,6 +3247,7 @@ void ScreenshotOverlay::updateAutoWindow()
 
 void ScreenshotOverlay::updateCreatingSelection(const QPointF &pos, bool square)
 {
+    clearTranslationOverlay();
     const QPoint current = clampToWindow(pos);
     const QPoint anchor = pressPoint_.toPoint();
     if (!square) {
@@ -3189,6 +3273,7 @@ void ScreenshotOverlay::updateCreatingSelection(const QPointF &pos, bool square)
 
 void ScreenshotOverlay::updateMovingSelection(const QPointF &pos)
 {
+    clearTranslationOverlay();
     const QPointF delta = pos - pressPoint_;
     QPoint topLeft(qRound(pressSelection_.left() + delta.x()),
                    qRound(pressSelection_.top() + delta.y()));
@@ -3722,6 +3807,7 @@ void ScreenshotOverlay::updateMovingAnnotation(const QPointF &pos)
 
 void ScreenshotOverlay::updateResizingSelection(const QPointF &pos)
 {
+    clearTranslationOverlay();
     if (longShotEditorActive_) {
         const QRect full = longShotEditorViewport_.toAlignedRect();
         if (full.isEmpty()) return;
@@ -4302,6 +4388,13 @@ QImage ScreenshotOverlay::selectionImage(bool withAnnotations) const
     p.save();
     p.setClipRect(outputSelection, Qt::IntersectClip);
     if (withAnnotations) {
+        if (!translateOverlayImage_.isNull()) {
+            p.save();
+            p.resetTransform();
+            p.setClipRect(QRectF(result.rect()));
+            p.drawImage(QRectF(0, 0, result.width(), result.height()), translateOverlayImage_);
+            p.restore();
+        }
         for (const Annotation &annotation : annotations_)
             drawAnnotation(p, annotation);
     }
@@ -4563,6 +4656,8 @@ void ScreenshotOverlay::paintEvent(QPaintEvent *)
     if (hasSelection()) {
         p.save();
         p.setClipRect(QRectF(selection_), Qt::IntersectClip);
+        if (!translateOverlayImage_.isNull())
+            p.drawImage(QRectF(selection_), translateOverlayImage_);
         for (const Annotation &annotation : annotations_) drawAnnotation(p, annotation);
         if (hasDraft_) drawAnnotation(p, draft_);
         p.restore();
@@ -5333,6 +5428,9 @@ void ScreenshotOverlay::resizeEvent(QResizeEvent *event)
 
 void ScreenshotOverlay::closeEvent(QCloseEvent *event)
 {
+    translateBusy_ = false;
+    if (translateOcr_) translateOcr_->cancel();
+    if (translateTranslator_) translateTranslator_->cancel();
     if (longShotWheel_) longShotWheel_->stop();
     if (longShotAutoTimer_) longShotAutoTimer_->stop();
     if (longShotWheelTimer_) longShotWheelTimer_->stop();
@@ -6775,6 +6873,7 @@ void ScreenshotOverlay::enterLongShotEditor(const QImage &image)
     annotationsBeforeMove_.clear();
     draft_ = Annotation();
     hasDraft_ = false;
+    clearTranslationOverlay();
     selection_ = QRect();
     pressSelection_ = QRect();
     operation_ = Operation::None;
@@ -6967,6 +7066,12 @@ void ScreenshotOverlay::startOcrAndTranslate()
     const QImage image = selectionImage(false);
     if (image.isNull()) return;
 
+    // 平铺模式：不弹结果窗口，直接把译文覆盖在原图对应文字位置
+    if (store_ && store_->state.translateOverlay) {
+        startOverlayTranslate(image);
+        return;
+    }
+
     if (!textTools_) {
         textTools_ = new TextToolsWindow(store_);
         textTools_->setAttribute(Qt::WA_DeleteOnClose);
@@ -6992,4 +7097,150 @@ void ScreenshotOverlay::startOcr()
     }
     textTools_->beginOcr(image, store_ ? store_->state.ocrLanguage : 0);
     textTools_->showNear(localRectToQtLogical(selection_));
+}
+
+void ScreenshotOverlay::startOverlayTranslate(const QImage &image)
+{
+    clearTranslationOverlay();
+    translateBaseImage_ = image;
+    translateBusy_ = true;
+    updateTranslateStatus(tr("正在识别文字…"));
+
+    if (!translateOcr_) {
+        translateOcr_ = new OcrRunner(this);
+        connect(translateOcr_, &OcrRunner::linesRecognized, this,
+                [this](const QVector<OcrTextLine> &lines, const QString &){
+            if (!translateBusy_) return;
+            QVector<OcrTextLine> usable;
+            for (const OcrTextLine &line : lines) {
+                if (line.text.trimmed().isEmpty()) continue;
+                if (line.rect.width() < 2 || line.rect.height() < 2) continue;
+                usable.append(line);
+            }
+            if (usable.isEmpty()) {
+                failOverlayTranslation(tr("未识别到文字。"));
+                return;
+            }
+            if (!translateTranslator_) {
+                translateTranslator_ = new Translator(store_, this);
+                connect(translateTranslator_, &Translator::finished, this,
+                        [this](const QString &result){
+                    if (!translateBusy_) return;
+                    if (translateLineIndex_ >= 0
+                        && translateLineIndex_ < translateLineResults_.size()) {
+                        translateLineResults_[translateLineIndex_] = result;
+                    }
+                    ++translateLineIndex_;
+                    translateNextLine();
+                });
+                connect(translateTranslator_, &Translator::failed, this,
+                        [this](const QString &message){
+                    if (!translateBusy_) return;
+                    failOverlayTranslation(message);
+                });
+            }
+            if (!translateTranslator_->isConfigured()) {
+                failOverlayTranslation(translateTranslator_->missingConfigHint());
+                return;
+            }
+            translateLines_ = usable;
+            translateLineResults_.clear();
+            translateLineResults_.reserve(usable.size());
+            for (int i = 0; i < usable.size(); ++i)
+                translateLineResults_.append(QString());
+            translateLineIndex_ = 0;
+            translateNextLine();
+        });
+        connect(translateOcr_, &OcrRunner::failed, this, [this](const QString &message){
+            if (!translateBusy_) return;
+            failOverlayTranslation(message);
+        });
+    }
+    translateOcr_->recognize(image, store_ ? store_->state.ocrLanguage : 0);
+}
+
+void ScreenshotOverlay::translateNextLine()
+{
+    if (!translateBusy_) return;
+    if (translateLineIndex_ >= translateLines_.size()) {
+        finishOverlayTranslation();
+        return;
+    }
+    const QString source = translateLines_.at(translateLineIndex_).text;
+    updateTranslateStatus(tr("正在翻译 %1/%2…")
+        .arg(translateLineIndex_ + 1).arg(translateLines_.size()));
+    translateTranslator_->translate(source, translateTargetLanguageFor(source));
+}
+
+void ScreenshotOverlay::finishOverlayTranslation()
+{
+    QImage result = translateBaseImage_.copy();
+    for (int i = 0; i < translateLines_.size(); ++i) {
+        const QString translated = translateLineResults_.value(i).trimmed();
+        if (translated.isEmpty()) continue;
+        drawOverlayTranslationBlock(result, translateLines_.at(i).rect, translated);
+    }
+    translateOverlayImage_ = result;
+    translateBusy_ = false;
+    translateLines_.clear();
+    translateLineResults_.clear();
+    translateLineIndex_ = 0;
+    if (translateStatus_) translateStatus_->hide();
+    if (translateStatusTimer_) translateStatusTimer_->stop();
+    update();
+}
+
+void ScreenshotOverlay::failOverlayTranslation(const QString &message)
+{
+    translateBusy_ = false;
+    translateLines_.clear();
+    translateLineResults_.clear();
+    translateLineIndex_ = 0;
+    if (translateTranslator_) translateTranslator_->cancel();
+    updateTranslateStatus(tr("翻译失败：%1").arg(message));
+    if (translateStatusTimer_) translateStatusTimer_->start(8000);
+}
+
+void ScreenshotOverlay::clearTranslationOverlay()
+{
+    if (translateOcr_) translateOcr_->cancel();
+    if (translateTranslator_) translateTranslator_->cancel();
+    const bool hadOverlay = !translateOverlayImage_.isNull();
+    translateBusy_ = false;
+    translateLines_.clear();
+    translateLineResults_.clear();
+    translateLineIndex_ = 0;
+    translateBaseImage_ = QImage();
+    translateOverlayImage_ = QImage();
+    if (translateStatus_) translateStatus_->hide();
+    if (translateStatusTimer_) translateStatusTimer_->stop();
+    if (hadOverlay) update();
+}
+
+void ScreenshotOverlay::updateTranslateStatus(const QString &text)
+{
+    if (!translateStatus_) {
+        translateStatus_ = new QLabel(this);
+        translateStatus_->setStyleSheet(QStringLiteral(
+            "QLabel{background:rgba(16,24,39,220);color:#FFFFFF;font-size:13px;"
+            "padding:6px 12px;border-radius:8px;}"));
+        translateStatus_->setAttribute(Qt::WA_TransparentForMouseEvents);
+        translateStatus_->setAlignment(Qt::AlignCenter);
+        translateStatusTimer_ = new QTimer(this);
+        translateStatusTimer_->setSingleShot(true);
+        connect(translateStatusTimer_, &QTimer::timeout, this, [this]{
+            if (translateStatus_ && !translateBusy_) translateStatus_->hide();
+        });
+    }
+    translateStatus_->setText(text);
+    translateStatus_->adjustSize();
+    const QRectF sel = hasSelection() ? QRectF(selection_) : QRectF(rect());
+    int x = qRound(sel.center().x() - translateStatus_->width() / 2.0);
+    int y = qRound(sel.top() - translateStatus_->height() - 10);
+    if (y < 6) y = qRound(sel.top() + 10);
+    x = qBound(6, x, qMax(6, width() - translateStatus_->width() - 6));
+    translateStatus_->move(x, y);
+    translateStatus_->show();
+    translateStatus_->raise();
+    if (translateStatusTimer_) translateStatusTimer_->stop();
 }

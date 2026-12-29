@@ -9,6 +9,7 @@
 class QMenu;
 class QAction;
 class QActionGroup;
+class QEvent;
 class StateStore;
 
 class TrayController : public QObject
@@ -42,13 +43,19 @@ signals:
     void gifRequested();
     void collageRequested();
     void colorPickerRequested();
+    void liveTranslateRequested();
+    void pdfConvertRequested();
     void replayRequested(int seconds); // 回溯录制：保存最近 seconds 秒
     void openFolderRequested();
     void clearShelfRequested();
     void exitRequested();
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
     void buildMenu();
+    void positionSubmenu(QMenu *sub);
 
     StateStore *store_;
     QSystemTrayIcon *icon_;

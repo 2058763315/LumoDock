@@ -3,9 +3,14 @@
 #include <QMenu>
 #include <QAction>
 #include <QApplication>
+#include <QCursor>
+#include <QEvent>
+#include <QGuiApplication>
 #include <QIcon>
 #include <QPair>
+#include <QScreen>
 #include <QStyleFactory>
+#include <QTimer>
 #include <QVector>
 
 #include "state.h"
@@ -119,11 +124,59 @@ void TrayController::buildMenu()
             emit replayRequested(sec);
         });
     }
+    tools->addAction(tr("边写边译"), this, &TrayController::liveTranslateRequested);
+    tools->addAction(tr("转 PDF"), this, &TrayController::pdfConvertRequested);
 
     menu_->addSeparator();
     menu_->addAction(tr("退出灵坞"), this, &TrayController::exitRequested);
 
+    // 二级菜单改为相对父菜单垂直居中并限制在屏幕内，避免条目增加后一直向下延伸
+    const QList<QMenu *> subs = menu_->findChildren<QMenu *>();
+    for (QMenu *m : subs) m->installEventFilter(this);
+
     refresh();
+}
+
+bool TrayController::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::Show) {
+        if (auto *sub = qobject_cast<QMenu *>(watched)) {
+            positionSubmenu(sub);
+            QTimer::singleShot(0, sub, [this, sub]{
+                if (sub->isVisible()) positionSubmenu(sub);
+            });
+        }
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+void TrayController::positionSubmenu(QMenu *sub)
+{
+    if (!sub || !sub->isVisible()) return;
+    auto *parentMenu = qobject_cast<QMenu *>(sub->parentWidget());
+    if (!parentMenu) return;
+    QScreen *screen = QGuiApplication::screenAt(QCursor::pos());
+    if (!screen) screen = QGuiApplication::primaryScreen();
+    if (!screen) return;
+    const QRect avail = screen->availableGeometry();
+    const QSize sz = sub->sizeHint().expandedTo(sub->size());
+    const QRect parent = parentMenu->geometry();
+
+    // 水平方向：优先在父菜单右侧，右侧放不下时改到左侧，并限制在屏幕内
+    const int gap = 2;
+    int x = parent.right() + gap;
+    if (x + sz.width() > avail.right() + 1) {
+        const int leftX = parent.left() - sz.width() - gap;
+        x = (leftX >= avail.left()) ? leftX : qMax(avail.left(), avail.right() - sz.width() + 1);
+    }
+    if (x < avail.left()) x = avail.left();
+
+    // 垂直方向：相对父菜单垂直居中，屏幕底部 / 顶部不足时向内收，不再以左上角对齐
+    int y = parent.center().y() - sz.height() / 2;
+    const int maxY = avail.bottom() - sz.height() + 1;
+    if (maxY >= avail.top()) y = qBound(avail.top(), y, maxY);
+    else y = avail.top();
+    sub->move(x, y);
 }
 
 void TrayController::setRecording(bool recording)

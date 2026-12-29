@@ -3,6 +3,10 @@
 #include <QCursor>
 #include <QDateTime>
 #include <QDir>
+#include <QDragEnterEvent>
+#include <QDragLeaveEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
 #include <QEnterEvent>
 #include <QFileInfo>
 #include <QFont>
@@ -12,15 +16,18 @@
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QMimeData>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
+#include <QPolygonF>
 #include <QPropertyAnimation>
 #include <QPushButton>
 #include <QScreen>
 #include <QStringList>
 #include <QTimer>
 #include <QToolButton>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QVariantAnimation>
 #include <cmath>
@@ -152,6 +159,50 @@ QIcon glyphIcon(const QString &kind, bool accent = false)
         p.setPen(Qt::NoPen);
         p.drawEllipse(QPointF(0, -15.5), 3.2, 3.2);
         p.restore();
+    } else if (kind == QLatin1String("translate")) {
+        // 边写边译：左上「文」、右下「A」，右上与左下各一段弧形线条
+        QFont f = p.font();
+        f.setBold(true);
+        f.setPixelSize(19);
+        p.setFont(f);
+        p.setPen(ink);
+        p.drawText(QRectF(0, 1, 22, 21), Qt::AlignCenter, QStringLiteral("文"));
+        p.drawText(QRectF(17, 16, 22, 21), Qt::AlignCenter, QStringLiteral("A"));
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(ink, 2.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        QPainterPath topRight;
+        topRight.moveTo(22, 5);
+        topRight.lineTo(30, 5);
+        topRight.quadTo(34, 5, 34, 9);
+        topRight.lineTo(34, 13);
+        p.drawPath(topRight);
+        QPainterPath bottomLeft;
+        bottomLeft.moveTo(4, 24);
+        bottomLeft.lineTo(4, 30);
+        bottomLeft.quadTo(4, 34, 8, 34);
+        bottomLeft.lineTo(15, 34);
+        p.drawPath(bottomLeft);
+    } else if (kind == QLatin1String("pdf")) {
+        // 转 PDF：带折角的文档 + PDF 字样
+        p.setPen(QPen(ink, 2.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(QRectF(9, 5, 22, 30), 3.5, 3.5);
+        // 折角：用面板底色盖掉右上角，再画折线
+        QPolygonF fold;
+        fold << QPointF(21, 5) << QPointF(31.5, 5) << QPointF(31.5, 15) << QPointF(21, 15);
+        p.setPen(Qt::NoPen);
+        p.setBrush(UiMode::isDark() ? QColor(30, 36, 46) : QColor(252, 253, 255));
+        p.drawPolygon(fold);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(ink, 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawLine(QPointF(21, 5.5), QPointF(21, 15));
+        p.drawLine(QPointF(21, 15), QPointF(30.5, 15));
+        QFont f = p.font();
+        f.setBold(true);
+        f.setPixelSize(10);
+        p.setFont(f);
+        p.setPen(ink);
+        p.drawText(QRectF(9, 17, 22, 16), Qt::AlignCenter, QStringLiteral("PDF"));
     } else if (kind == QLatin1String("gear")) {
         p.setPen(QPen(ink, 3.0));
         const QPointF c(20, 20);
@@ -179,6 +230,19 @@ QIcon glyphIcon(const QString &kind, bool accent = false)
     }
     pm.setDevicePixelRatio(2.0);
     return QIcon(pm);
+}
+
+// 从拖放数据中提取本地文件路径
+QStringList localFileUrls(const QMimeData *mime)
+{
+    QStringList files;
+    if (!mime || !mime->hasUrls()) return files;
+    for (const QUrl &url : mime->urls()) {
+        if (!url.isLocalFile()) continue;
+        const QString path = url.toLocalFile();
+        if (QFileInfo(path).isFile()) files.append(path);
+    }
+    return files;
 }
 
 QString formatSize(qint64 bytes)
@@ -354,6 +418,7 @@ SideDock::SideDock(StateStore *store, QWidget *parent)
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_NoSystemBackground);
+    setAcceptDrops(true);   // 接收文件拖放：直接转 PDF
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(8, 8, 8, 8);
@@ -400,6 +465,8 @@ SideDock::SideDock(StateStore *store, QWidget *parent)
     addButton(QStringLiteral("gif"), tr("GIF 录制"), [this]{ emit gifRequested(); });
     addButton(QStringLiteral("replay"), tr("回溯录制"), [this]{ showReplayPopup(); });
     addButton(QStringLiteral("picker"), tr("取色器"), [this]{ emit colorPickerRequested(); });
+    addButton(QStringLiteral("translate"), tr("边写边译"), [this]{ emit liveTranslateRequested(); });
+    pdfButton_ = addButton(QStringLiteral("pdf"), tr("转 PDF"), [this]{ emit pdfConvertRequested(); });
     addButton(QStringLiteral("gear"), tr("设置"), [this]{ emit settingsRequested(); });
 
     adjustSize();
@@ -454,7 +521,8 @@ void SideDock::refreshUiMode()
         QStringLiteral("basket"), QStringLiteral("texts"), QStringLiteral("recordings"),
         QStringLiteral("colors"), QStringLiteral("collage"), QStringLiteral("screenshot"),
         QStringLiteral("record"), QStringLiteral("gif"), QStringLiteral("replay"),
-        QStringLiteral("picker"), QStringLiteral("gear")
+        QStringLiteral("picker"), QStringLiteral("translate"), QStringLiteral("pdf"),
+        QStringLiteral("gear")
     };
     for (int i = 0; i < buttons_.size() && i < glyphs.size(); ++i) {
         const bool replayActive = glyphs.at(i) == QLatin1String("replay")
@@ -465,6 +533,7 @@ void SideDock::refreshUiMode()
         if (auto *dockBtn = static_cast<SideDockButton *>(buttons_.at(i)))
             dockBtn->setAccent(replayActive || gifActive);
     }
+    if (dragHover_) setPdfDropHighlight(true);
     if (moreButton_) {
         moreButton_->setIcon(glyphIcon(QStringLiteral("more")));
         moreButton_->setStyleSheet(buttonStyle());
@@ -474,16 +543,16 @@ void SideDock::refreshUiMode()
 
 void SideDock::refreshMenuButtons()
 {
-    if (!store_ || buttons_.size() < 11) return;
+    if (!store_ || buttons_.size() < 13) return;
     const SavedState &s = store_->state;
-    const bool visible[11] = {
+    const bool visible[13] = {
         s.ropeShowBasket, s.ropeShowTexts, s.ropeShowRecordings,
         s.ropeShowColorHistory, s.ropeShowCollage, s.ropeShowCapture,
         s.ropeShowRecord, s.ropeShowGif, s.ropeShowReplay, s.ropeShowColorPicker,
-        s.ropeShowSettings
+        s.ropeShowLiveTranslate, s.ropeShowPdf, s.ropeShowSettings
     };
     int count = 0;
-    for (int i = 0; i < 11; ++i) {
+    for (int i = 0; i < 13; ++i) {
         buttons_.at(i)->setVisible(visible[i]);
         if (visible[i]) ++count;
     }
@@ -589,7 +658,7 @@ void SideDock::tick()
     edgeSince_ = -1;
 
     if (!shown_) return;
-    if (holdOpen_) { awaySince_ = -1; return; }
+    if (holdOpen_ || dragHover_) { awaySince_ = -1; return; }
     if (geometry().contains(cursor)) { awaySince_ = -1; return; }
     const int hideDelay = store_->state.sideDockHideDelayMs;
     if (hideDelay < 0) return;
@@ -726,7 +795,7 @@ void SideDock::applyDockWidth(int width)
 
 void SideDock::refreshEntryData()
 {
-    if (!store_ || buttons_.size() < 11) return;
+    if (!store_ || buttons_.size() < 13) return;
     const SavedState &s = store_->state;
 
     // 录屏胶卷：统计录像目录中的 mp4 数量与占用空间
@@ -742,7 +811,7 @@ void SideDock::refreshEntryData()
     const QString noHotkey = tr("未设置");
     auto hotkeyText = [&](const QString &key) { return key.isEmpty() ? noHotkey : key; };
 
-    const QString data[11] = {
+    const QString data[13] = {
         tr("%1 张").arg(s.collection.size()),
         tr("%1 条").arg(s.texts.size()),
         recData,
@@ -754,9 +823,55 @@ void SideDock::refreshEntryData()
         s.replayEnabled ? tr("已开启") : tr("未开启"),
         hotkeyText(s.pickerHotkey),
         QString(),
+        QString(),
+        QString(),
     };
-    for (int i = 0; i < 11; ++i) {
+    for (int i = 0; i < 13; ++i) {
         if (auto *btn = static_cast<SideDockButton *>(buttons_.at(i)))
             btn->setDataText(data[i]);
     }
+}
+
+void SideDock::setPdfDropHighlight(bool on)
+{
+    if (!pdfButton_) return;
+    pdfButton_->setIcon(glyphIcon(QStringLiteral("pdf"), on));
+    if (auto *dockBtn = static_cast<SideDockButton *>(pdfButton_))
+        dockBtn->setAccent(on);
+}
+
+void SideDock::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (localFileUrls(event->mimeData()).isEmpty()) {
+        event->ignore();
+        return;
+    }
+    dragHover_ = true;
+    setPdfDropHighlight(true);
+    event->acceptProposedAction();
+}
+
+void SideDock::dragMoveEvent(QDragMoveEvent *event)
+{
+    if (dragHover_) event->acceptProposedAction();
+    else event->ignore();
+}
+
+void SideDock::dragLeaveEvent(QDragLeaveEvent *)
+{
+    dragHover_ = false;
+    setPdfDropHighlight(false);
+}
+
+void SideDock::dropEvent(QDropEvent *event)
+{
+    const QStringList files = localFileUrls(event->mimeData());
+    dragHover_ = false;
+    setPdfDropHighlight(false);
+    if (files.isEmpty()) {
+        event->ignore();
+        return;
+    }
+    event->acceptProposedAction();
+    emit pdfFilesDropped(files);
 }
