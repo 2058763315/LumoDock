@@ -186,13 +186,13 @@ LiveTranslateWindow::LiveTranslateWindow(StateStore *store, QWidget *parent)
     });
 
     auto *root = contentLayout();
-    root->setContentsMargins(14, 10, 14, 12);
+    root->setContentsMargins(0, 0, 0, 0);   // 与图片篮子 / 录屏胶卷一致：内容直接对齐面板内边距
     root->setSpacing(0);
 
     auto *body = new QWidget(this);
     root->addWidget(body, 1);
     auto *bodyLay = new QVBoxLayout(body);
-    bodyLay->setContentsMargins(8, 4, 8, 6);
+    bodyLay->setContentsMargins(0, 0, 0, 0);
     bodyLay->setSpacing(10);
 
     // 上方：输入框（小框）

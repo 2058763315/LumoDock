@@ -29,6 +29,7 @@ public:
 
 signals:
     void toggleRequested();
+    void settingsToggleRequested();        // 单击托盘图标：打开或关闭设置界面
     void basketRequested();
     void textsRequested();
     void recordingsRequested();

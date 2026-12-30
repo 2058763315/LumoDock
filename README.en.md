@@ -97,11 +97,12 @@ English | [简体中文](README.md)
   - The bottom "+" button lets you pick shortcuts or drag shortcut files onto the menu; new items are placed below existing ones
   - Right-click to remove; press and hold for about 0.4 seconds, then drag to reorder, saved automatically
   - Icon size: Small / Medium (default) / Large / Extra Large
+  - Icons load asynchronously with placeholders: placeholder icons appear immediately while real system icons load over successive frames and replace them; slide snapshots are cached while hidden or during prewarm, so it opens as fast as the Quick menu
   - Its own show delay (default 0.3 s) and hide delay (default 0.8 s); position also offers Left / Right / Both / Off
   - Mutually exclusive with the quick menu: a position conflict asks for confirmation and then turns the other menu off
 
 - **Settings**
-  - Opened from the tray "Settings…", centered on screen, in a two-column layout
+  - Clicking the tray icon opens / closes Settings; the tray "Settings…" item always opens it; centered on screen, in a two-column layout
   - Nine independent pages in the left navigation: Features / Recording / Translation / File conversion / Shortcuts / Appearance / Data / Other / About, each scrolling separately
   - The Features page is grouped into General / Rope / Quick menu / Launch menu / Clipboard / Auto cleanup, each with its own title and card
   - The General group contains launch at login, UI language, text rendering, after clearing search, and a Usage mode dropdown (All on / All off / Rope only / Quick menu only / Launch menu only / Rope + Quick menu / Rope + Launch menu / Quick menu + Launch menu)
@@ -162,14 +163,16 @@ English | [简体中文](README.md)
   - Under Settings → Translation you can switch to DeepL with your own API Key; both providers support Test translation
 
 - **Live Translate**
-  - Opened from the Quick menu or tray Tools → Live Translate, showing beside the Quick menu; supports Auto Detect / Chinese / English source and Chinese / English target, and translates automatically after typing pauses
+  - Opened from the Quick menu or tray Tools → Live Translate, showing beside the Quick menu with content margins matching the Image basket / Recording roll; supports Auto Detect / Chinese / English source and Chinese / English target, and translates automatically after typing pauses
   - A small input box on top and a large result box directly below with only a small gap; the bottom bar switches source (Auto Detect / Chinese / English) and target (Chinese / English) on the left, and after a successful translation a Copy button appears on the right while the bar keeps its space so the layout does not jump
 
 - **Convert to PDF**
-  - The Quick menu and tray Tools → Convert to PDF open a window containing only the drop zone, log and bottom completion count (the tray entry only opens the window and does not accept drops); clicking the drop zone picks files with the app folder as the default directory and no file-type restriction
+  - The Quick menu and tray Tools → Convert to PDF open a window containing only the drop zone, log and bottom completion count (the tray entry only opens the window and does not accept drops), with content margins matching the Image basket / Recording roll; clicking the drop zone picks files with the app folder as the default directory and no file-type restriction
   - Drop files onto the window or directly onto the Quick menu entry to create a same-name PDF beside the source file; duplicate names get a numeric suffix, conversion runs on a background thread, and dropping onto the Quick menu neither opens the window nor raises a notification
-  - Supports images, plain text / logs / code, HTML and Markdown; Office documents try LibreOffice headless first and Microsoft Office COM next; DOCX falls back to a built-in parser when neither is available; unconvertible files write a failure reason to the log
-  - CSS style is configured under Settings → File conversion: when unset, the settings page shows the default path to documents/pdf.css in the app folder if present, otherwise Not selected, and Reset reloads it and warns when missing; conversion reads the chosen CSS → pdf.css beside the source file → documents/pdf.css in the app folder → the built-in default style in order; the installer bundles the documents/pdf.css template
+  - Supports images, plain text / logs / code, HTML and Markdown; Markdown supports multi-level nested lists, nested blockquotes, definition lists, aligned tables with automatic column widths, task lists, footnotes renumbered and collected at the end, reference / auto links, image alt placeholders, strikethrough, escapes and hard / soft line breaks, with common formulas converted to readable math; code blocks show a language label with C/C++ / Python / Shell / JSON syntax highlighting, and code blocks that fit on one page move together with their heading to avoid splitting
+  - PDF uses A4, 12 mm margins and 96 DPI with Page / Total at bottom right; Markdown / HTML / plain text and the built-in DOCX fallback generate PDF outline bookmarks from heading levels and write document title and creator metadata
+  - Office documents try LibreOffice headless first and Microsoft Office COM next: Word export includes heading outline bookmarks, document properties, structure tags and bitmap fallback for missing fonts; DOCX preprocessing removes unrecognized `\*` format switches and locks valid cached REF / NOTEREF / PAGEREF fields to preserve WPS cross-reference superscripts; when neither is available, a built-in parser fallback is used; unconvertible files write a failure reason to the log
+  - CSS style is configured under Settings → File conversion: when unset, the settings page shows the default path to documents/pdf.css in the app folder if present, otherwise Not selected, and Reset reloads it and warns when missing; conversion reads the chosen CSS → pdf.css beside the source file → documents/pdf.css in the app folder → the built-in default style in order; the installer bundles the redesigned documents/pdf.css template (blue-and-white palette: heading bands, blue / amber quote bars, deep-blue table headers with zebra rows, code boxes with a language bar, math boxes and a footnote area) and the built-in default style is updated to match
 
 - **Built-in recording**
   - Default `Ctrl + Alt + R`, customizable in Settings; press again while recording to stop
@@ -244,6 +247,7 @@ LumoDock/
 │   ├── texttools.h/.cpp  OCR and translation result window (original / translation side by side, retry on failure)
 │   ├── livetranslate.h/.cpp Live Translate window (source / target language, translate while typing, copy result)
 │   ├── pdfconvert.h/.cpp Convert to PDF window and background conversion thread (images, text, HTML, Markdown, Office / DOCX)
+│   ├── pdfdocument.h/.cpp PDF document rendering (Markdown / HTML / plain text → HTML → PDF, bookmarks, metadata, pagination optimization and built-in default style)
 │   ├── settings.h/.cpp   Settings: Features / Recording / Translation / File conversion / Shortcuts / Appearance / Data / Other / About
 │   │                     as nine independent pages (left navigation, separate scrolling per page; Features page grouped into cards)
 │   ├── screenshot.h/.cpp Multi-monitor capture and annotations: window detection, custom selection, selection adjustment,
@@ -366,7 +370,8 @@ make          # MinGW: mingw32-make; MSVC: nmake / jom
 
 **Shortcuts & operations**
 
-- **Show / hide the rope**: default `Ctrl+Alt+T` (changeable in Settings → Shortcuts), or click the tray icon.
+- **Show / hide the rope**: default `Ctrl+Alt+T` (changeable in Settings → Shortcuts), or the tray context-menu Show/hide item.
+- **Tray icon**: single-click opens / closes Settings (it no longer toggles the rope); right-click opens the full tray menu.
 - **Region capture**: `Ctrl + Alt + S` (default, customizable in the app; also available from tray "More → Region capture…"); hovering detects a window, clicking confirms the whole window, and pressing and dragging creates a custom region; includes selection adjustment, annotations (draggable after drawing), undo/redo, long screenshots, OCR and translation, saving, and screen pinning; completed captures go to the clipboard and are collected according to settings.
 - **Recording**: `Ctrl + Alt + R` (default, customizable in the app; also available from tray "More → Start recording…"); pick a window / custom region / full screen to start, and press the hotkey again while recording to stop; the selection toolbar sets a 0–10 s delay with a large countdown in the center of the screen before recording starts; the floating bar supports pause/resume, cancel (discards and deletes the recording) and stop, and can be dragged anywhere; the tray item switches to Stop recording while recording.
 - **Replay recording**: enable Replay first under Settings → Recording (off by default; keeps the last minute in memory); click Replay in the Quick menu and pick 10 s / 30 s / 1 min from the popup, or use tray Tools → Replay with the same durations, to save the recent clip and audio to the recordings folder (`Replay_yyyyMMdd_HHmmss.mp4`); if less footage is buffered, whatever is available is saved.
@@ -380,11 +385,11 @@ make          # MinGW: mingw32-make; MSVC: nmake / jom
 - **Live Translate**: open from the Quick menu or tray "Tools → Live Translate"; a small input box on top and a large result box directly below with only a small gap; the bottom bar switches source (Auto Detect / Chinese / English) and target (Chinese / English) on the left, translation runs automatically after typing pauses, and the Copy button appears on the right of the bottom bar after a successful translation.
 - **Convert to PDF**: click the Quick menu's Convert to PDF entry or tray "Tools → Convert to PDF" (opens the window only) to open a window, then click the drop zone or drop files into it; files can also be dropped directly onto the Quick menu entry for background conversion, producing a same-name PDF beside the source file; CSS style is chosen or reset under Settings → File conversion, where the settings page shows documents/pdf.css in the app folder as the default when unset.
 - **Quick menu and Launch menu**: slide out when the pointer reaches the left / right screen edge; configure the Quick menu's visible items, position and delays under Settings → Features → Quick menu; configure the Launch menu's position, show / hide delays, icon size and Remove all shortcuts under Settings → Features → Launch menu; use the bottom + button to pick or drop shortcuts, right-click to remove and press-and-hold to reorder.
-- **Settings / theme / language**: tray "Settings…" or the gear button on the rope opens nine independent pages (Features / Recording / Translation / File conversion / Shortcuts / Appearance / Data / Other / About):
+- **Settings / theme / language**: click the tray icon, or use tray "Settings…" or the gear button on the rope to open nine independent pages (Features / Recording / Translation / File conversion / Shortcuts / Appearance / Data / Other / About):
   - Appearance: light/dark theme (follow system / light / dark), accent color, rope style, card size / rope opacity
   - Features: General (launch at login, UI language, text rendering, after clearing search, Usage mode), rope, quick menu, launch menu, clipboard, auto cleanup and the image / text / recording / color-history limits
   - Recording, Translation and File conversion: recording options (including Delay and Replay switch), recognition language, translation provider / Translation result, and the PDF CSS style (two-row secondary layout with a usage hint; defaults to documents/pdf.css in the app folder, Reset reloads it and warns when missing)
   - Shortcuts: the rope / region capture / recording / color picker / GIF recording hotkeys can be edited or cleared
   - Other: restore default settings
 - **Data management**: Storage scan, async backup/import, data-folder access, clear unrelated images/videos, clear image basket / text notes / recording roll / color history; restore defaults under Other.
-- **Tray management**: Show/hide, Image basket…, Text notes…, Recording roll…, Color history…, collection switches, auto pop-up, auto-hang, Usage mode (eight presets synced with Settings), Settings…, More (Region capture… / Start recording… / Open collection folder / Clear the rope keeping files), Tools (Collage / Color picker / GIF recording / Replay with 10 s / 30 s / 1 min submenu / Live Translate / Convert to PDF), Exit LumoDock.
+- **Tray management**: single-click opens / closes Settings; the context menu contains Show/hide, Image basket…, Text notes…, Recording roll…, Color history…, collection switches, auto pop-up, auto-hang, Usage mode (eight presets synced with Settings), Settings… (always opens it), More (Region capture… / Start recording… / Open collection folder / Clear the rope keeping files), Tools (Collage / Color picker / GIF recording / Replay with 10 s / 30 s / 1 min submenu / Live Translate / Convert to PDF), Exit LumoDock.

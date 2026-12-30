@@ -3,6 +3,7 @@
 #include "state.h"
 #include "themes.h"
 #include "dialog.h"
+#include "pdfdocument.h"
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -45,23 +46,6 @@
 
 namespace {
 
-// 内置默认样式：用户未提供 CSS（或同目录无 pdf.css）时使用
-QString defaultPdfCss()
-{
-    return QStringLiteral(
-        "body{font-family:'Microsoft YaHei UI','Microsoft YaHei','Segoe UI';font-size:15px;color:#1f2329;}"
-        "h1{font-size:24px;color:#1a2333;margin-bottom:8px;}"
-        "h2{font-size:20px;color:#1a2333;margin-top:14px;margin-bottom:6px;}"
-        "h3{font-size:17px;color:#1a2333;margin-top:12px;margin-bottom:4px;}"
-        "h4{font-size:15px;color:#1a2333;margin-top:10px;margin-bottom:4px;}"
-        "p{margin-top:4px;margin-bottom:6px;}"
-        "code{font-family:Consolas,'Courier New';font-size:12px;color:#c7254e;background-color:#f2f4f7;}"
-        "pre{font-family:Consolas,'Courier New';font-size:12px;color:#24292f;background-color:#f5f6f8;}"
-        "blockquote{color:#57606a;margin-left:12px;}"
-        "a{color:#0969da;}"
-        ".plain{font-size:13px;color:#1f2329;}");
-}
-
 QString escapeHtmlText(const QString &text)
 {
     QString out;
@@ -76,137 +60,6 @@ QString escapeHtmlText(const QString &text)
         }
     }
     return out;
-}
-
-QString markdownInline(const QString &text)
-{
-    QString s = escapeHtmlText(text);
-    s.replace(QRegularExpression(QStringLiteral("`([^`]+)`")),
-              QStringLiteral("<code>\\1</code>"));
-    s.replace(QRegularExpression(QStringLiteral("\\*\\*(.+?)\\*\\*")),
-              QStringLiteral("<b>\\1</b>"));
-    s.replace(QRegularExpression(QStringLiteral("\\*(.+?)\\*")),
-              QStringLiteral("<i>\\1</i>"));
-    s.replace(QRegularExpression(QStringLiteral("\\[([^\\]]+)\\]\\(([^)]+)\\)")),
-              QStringLiteral("<a href=\"\\2\">\\1</a>"));
-    return s;
-}
-
-// 轻量 Markdown → HTML：标题、列表、代码块、引用、粗体 / 斜体 / 行内代码 / 链接
-QString markdownToHtml(const QString &markdown)
-{
-    QString html = QStringLiteral("<html><body>");
-    const QStringList lines = markdown.split(QLatin1Char('\n'));
-    bool inCode = false;
-    QString code;
-    QString para;
-    QString listTag;
-
-    auto flushPara = [&]{
-        if (!para.trimmed().isEmpty()) {
-            QString body = markdownInline(para);
-            body.replace(QLatin1Char('\n'), QStringLiteral("<br/>"));
-            html += QStringLiteral("<p>") + body + QStringLiteral("</p>");
-        }
-        para.clear();
-    };
-    auto closeList = [&]{
-        if (!listTag.isEmpty()) {
-            html += QStringLiteral("</%1>").arg(listTag);
-            listTag.clear();
-        }
-    };
-
-    static const QRegularExpression headingRe(QStringLiteral("^(#{1,6})\\s+(.*)$"));
-    static const QRegularExpression ulRe(QStringLiteral("^\\s*[-*+]\\s+(.*)$"));
-    static const QRegularExpression olRe(QStringLiteral("^\\s*\\d+\\.\\s+(.*)$"));
-
-    for (QString line : lines) {
-        if (line.endsWith(QLatin1Char('\r'))) line.chop(1);
-        if (line.trimmed().startsWith(QStringLiteral("```"))) {
-            flushPara();
-            closeList();
-            if (!inCode) {
-                inCode = true;
-                code.clear();
-            } else {
-                inCode = false;
-                html += QStringLiteral("<pre>") + escapeHtmlText(code) + QStringLiteral("</pre>");
-                code.clear();
-            }
-            continue;
-        }
-        if (inCode) {
-            code += line;
-            code += QLatin1Char('\n');
-            continue;
-        }
-        if (line.trimmed().isEmpty()) {
-            flushPara();
-            closeList();
-            continue;
-        }
-        const QRegularExpressionMatch hm = headingRe.match(line);
-        if (hm.hasMatch()) {
-            flushPara();
-            closeList();
-            const int level = qBound(1, hm.captured(1).size(), 6);
-            html += QStringLiteral("<h%1>%2</h%1>")
-                .arg(level)
-                .arg(markdownInline(hm.captured(2).trimmed()));
-            continue;
-        }
-        if (line.trimmed().startsWith(QLatin1Char('>'))) {
-            flushPara();
-            closeList();
-            QString quoted = line.trimmed();
-            while (quoted.startsWith(QLatin1Char('>')))
-                quoted.remove(0, 1);
-            html += QStringLiteral("<blockquote>") + markdownInline(quoted.trimmed())
-                + QStringLiteral("</blockquote>");
-            continue;
-        }
-        const QRegularExpressionMatch ulm = ulRe.match(line);
-        if (ulm.hasMatch()) {
-            flushPara();
-            if (listTag != QLatin1String("ul")) {
-                closeList();
-                listTag = QStringLiteral("ul");
-                html += QStringLiteral("<ul>");
-            }
-            html += QStringLiteral("<li>") + markdownInline(ulm.captured(1).trimmed())
-                + QStringLiteral("</li>");
-            continue;
-        }
-        const QRegularExpressionMatch olm = olRe.match(line);
-        if (olm.hasMatch()) {
-            flushPara();
-            if (listTag != QLatin1String("ol")) {
-                closeList();
-                listTag = QStringLiteral("ol");
-                html += QStringLiteral("<ol>");
-            }
-            html += QStringLiteral("<li>") + markdownInline(olm.captured(1).trimmed())
-                + QStringLiteral("</li>");
-            continue;
-        }
-        closeList();
-        if (!para.isEmpty()) para += QLatin1Char('\n');
-        para += line;
-    }
-    if (inCode)
-        html += QStringLiteral("<pre>") + escapeHtmlText(code) + QStringLiteral("</pre>");
-    flushPara();
-    closeList();
-    html += QStringLiteral("</body></html>");
-    return html;
-}
-
-QString plainTextToHtml(const QString &text)
-{
-    QString escaped = escapeHtmlText(text);
-    escaped.replace(QLatin1Char('\n'), QStringLiteral("<br/>"));
-    return QStringLiteral("<html><body><div class=\"plain\">%1</div></body></html>").arg(escaped);
 }
 
 bool readTextFile(const QString &path, QString *text)
@@ -241,27 +94,6 @@ QString uniquePdfPath(const QString &sourcePath)
     for (int i = 2; QFileInfo::exists(candidate); ++i)
         candidate = QStringLiteral("%1 (%2).pdf").arg(base).arg(i);
     return candidate;
-}
-
-bool writeTextPdf(const QString &outPath, const QString &html, const QString &css, QString *error)
-{
-    QDir().mkpath(QFileInfo(outPath).absolutePath());
-    QPdfWriter writer(outPath);
-    writer.setPageSize(QPageSize(QPageSize::A4));
-    writer.setPageMargins(QMarginsF(8, 8, 8, 8), QPageLayout::Millimeter);
-    writer.setResolution(96);   // CSS px 按 96 DPI 映射，避免文字偏小
-
-    QTextDocument doc;
-    doc.setDefaultStyleSheet(css);
-    doc.setHtml(html);
-    doc.print(&writer);
-
-    const QFileInfo written(outPath);
-    if (!written.exists() || written.size() <= 0) {
-        if (error) *error = QCoreApplication::translate("PdfConvertWindow", "无法写入 PDF 文件");
-        return false;
-    }
-    return true;
 }
 
 bool writeImagePdf(const QString &sourcePath, const QString &outPath, QString *error)
@@ -400,7 +232,21 @@ bool convertWithOfficeCom(const QString &group, const QString &sourcePath,
             "  $app.Visible = $false\n"
             "  $app.DisplayAlerts = 0\n"
             "  $doc = $app.Documents.Open($env:LUMODOCK_SRC, $false, $true)\n"
-            "  $doc.ExportAsFixedFormat($env:LUMODOCK_DST, 17)\n"
+            "  # WPS 等生成的交叉引用域缓存结果本身正确，但 Word 重新计算会报非法开关；\n"
+            "  # 锁定缓存结果有效的 REF / NOTEREF / PAGEREF 域，导出时即可保留原本的角标。\n"
+            "  try {\n"
+            "    foreach ($f in $doc.Fields) {\n"
+            "      $code = $f.Code.Text\n"
+            "      $res = $f.Result.Text\n"
+            "      if ($code -match '^\\s*(REF|NOTEREF|PAGEREF)\\b' -and $res -notmatch '错误|Error!') {\n"
+            "        $f.Locked = $true\n"
+            "      } elseif ($f.Locked) {\n"
+            "        $f.Locked = $false\n"
+            "      }\n"
+            "    }\n"
+            "  } catch { }\n"
+            "  # PDF 导出：包含文档属性 / 结构标签 / 缺失字体位图 / 由标题样式生成书签大纲\n"
+            "  $doc.ExportAsFixedFormat($env:LUMODOCK_DST, 17, $false, 0, 0, 1, 1, 0, $true, $true, 1, $true, $true, $false)\n"
             "  $doc.Close($false)\n"
             "  $app.Quit()\n"
             "  exit 0\n"
@@ -631,6 +477,100 @@ QString docxXmlToHtml(const QByteArray &xmlBytes)
     return html;
 }
 
+// 清理 DOCX 域代码中 Word 不认识的 \* 格式开关（如交叉引用角标变成
+// 「错误!不能识别的开关参数。」），生成临时副本交给 Office / LibreOffice 重新计算域。
+bool prepareDocxFriendlyCopy(const QString &sourcePath, const QString &outPath)
+{
+    const QString script = QString::fromUtf8(R"PS(
+$ErrorActionPreference = 'Stop'
+$script:known = @{
+    'MERGEFORMAT' = $true; 'CHARFORMAT' = $true
+    'MERGEFORMATINET' = $true; 'CHARFORMATINET' = $true
+    'ARABIC' = $true; 'ARABICDASH' = $true
+    'ALPHABETIC' = $true; 'ALPHABETICDASH' = $true
+    'ROMAN' = $true; 'ROMANDASH' = $true
+    'ORDINAL' = $true; 'CARDTEXT' = $true; 'ORDTEXT' = $true
+    'HEX' = $true; 'DOLLARTEXT' = $true
+    'CAPS' = $true; 'FIRSTCAP' = $true; 'UPPER' = $true; 'LOWER' = $true
+    'ARABICABJAD' = $true; 'HEBREW1' = $true; 'HEBREW2' = $true
+    'HINDI' = $true; 'HINDIARABIC' = $true; 'HINDIWORDS' = $true
+    'THAI' = $true; 'VIETNAMESE' = $true; 'SYMBOL' = $true; 'WINGDINGS' = $true
+}
+function Sanitize-FieldXml([string]$xmlText) {
+    $instrPattern = '(?s)(<w:instrText\b[^>]*>)(.*?)(</w:instrText>)'
+    $switchPattern = '\\\*\s*([^\s\\}]+)'
+    return [regex]::Replace($xmlText, $instrPattern, {
+        param($m)
+        $inner = $m.Groups[2].Value
+        $fixed = [regex]::Replace($inner, $switchPattern, {
+            param($sm)
+            $tok = $sm.Groups[1].Value
+            if ($script:known.ContainsKey($tok.ToUpperInvariant())) { return $sm.Value }
+            return ''
+        })
+        return $m.Groups[1].Value + $fixed + $m.Groups[3].Value
+    })
+}
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$files = @()
+$zip = [System.IO.Compression.ZipFile]::OpenRead($env:LUMODOCK_SRC)
+try {
+    foreach ($entry in $zip.Entries) {
+        if ($entry.FullName -notmatch '^word/.*\.xml$') { continue }
+        $stream = $entry.Open()
+        $sr = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
+        $text = $sr.ReadToEnd()
+        $sr.Close()
+        $stream.Close()
+        if ($text -notmatch 'instrText') { continue }
+        $fixed = Sanitize-FieldXml $text
+        if ($fixed -ne $text) {
+            $files += @{ Name = $entry.FullName; Text = $fixed }
+        }
+    }
+} finally {
+    $zip.Dispose()
+}
+if ($files.Count -eq 0) { exit 3 }
+Copy-Item -LiteralPath $env:LUMODOCK_SRC -Destination $env:LUMODOCK_DST -Force
+$zip = [System.IO.Compression.ZipFile]::Open($env:LUMODOCK_DST, 'Update')
+try {
+    foreach ($f in $files) {
+        $entry = $zip.GetEntry($f.Name)
+        if ($entry) { $entry.Delete() }
+        $newEntry = $zip.CreateEntry($f.Name, [System.IO.Compression.CompressionLevel]::Optimal)
+        $sw = New-Object System.IO.StreamWriter($newEntry.Open(), (New-Object System.Text.UTF8Encoding($false)))
+        $sw.Write($f.Text)
+        $sw.Close()
+    }
+} finally {
+    $zip.Dispose()
+}
+exit 0
+)PS");
+
+    QProcess proc;
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("LUMODOCK_SRC"), QDir::toNativeSeparators(sourcePath));
+    env.insert(QStringLiteral("LUMODOCK_DST"), QDir::toNativeSeparators(outPath));
+    proc.setProcessEnvironment(env);
+    proc.setProcessChannelMode(QProcess::MergedChannels);
+    proc.start(QStringLiteral("powershell.exe"), {
+        QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+        QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
+        QStringLiteral("-EncodedCommand"), encodedPowerShell(script)
+    });
+    if (!proc.waitForStarted(5000)) return false;
+    if (!proc.waitForFinished(60000)) {
+        proc.kill();
+        proc.waitForFinished(1000);
+        return false;
+    }
+    if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0) return false;
+    const QFileInfo fixed(outPath);
+    return fixed.exists() && fixed.size() > 0;
+}
+
 QString cssForFileCore(const QString &sourcePath, const QString &selectedCssPath)
 {
     QString userCss;
@@ -655,7 +595,7 @@ QString cssForFileCore(const QString &sourcePath, const QString &selectedCssPath
             userCss = QString::fromUtf8(cssFile.readAll());
     }
     if (userCss.startsWith(QChar(0xFEFF))) userCss.remove(0, 1);
-    QString css = defaultPdfCss();
+    QString css = PdfDocument::defaultCss();
     if (!userCss.trimmed().isEmpty()) css += QLatin1Char('\n') + userCss;
     return css;
 }
@@ -690,13 +630,20 @@ QString convertFileCore(const QString &rawPath, const QString &selectedCssPath, 
         const QString group = wordDoc ? QStringLiteral("word")
             : (excelDoc ? QStringLiteral("excel") : QStringLiteral("ppt"));
         QString extError;
-        ok = convertWithLibreOffice(sourcePath, outPath, &extError);
-        if (!ok) ok = convertWithOfficeCom(group, sourcePath, outPath, &extError);
+        QString convertSource = sourcePath;
+        QTemporaryDir docxFixDir;
+        if (suffix == QLatin1String("docx") && docxFixDir.isValid()) {
+            const QString fixedPath = docxFixDir.filePath(QStringLiteral("fixed.docx"));
+            if (prepareDocxFriendlyCopy(sourcePath, fixedPath))
+                convertSource = fixedPath;
+        }
+        ok = convertWithLibreOffice(convertSource, outPath, &extError);
+        if (!ok) ok = convertWithOfficeCom(group, convertSource, outPath, &extError);
         if (!ok && suffix == QLatin1String("docx")) {
             QByteArray xml;
-            if (extractDocxDocumentXml(sourcePath, &xml)) {
+            if (extractDocxDocumentXml(convertSource, &xml)) {
                 error.clear();
-                ok = writeTextPdf(outPath, docxXmlToHtml(xml), css, &error);
+                ok = PdfDocument::writeTextPdf(outPath, docxXmlToHtml(xml), css, &error);
                 if (!ok && error.isEmpty()) error = pdfTr("生成 PDF 失败");
             } else {
                 error = pdfTr("无法读取 DOCX 文档内容");
@@ -711,18 +658,18 @@ QString convertFileCore(const QString &rawPath, const QString &selectedCssPath, 
         if (!readTextFile(sourcePath, &html))
             error = pdfTr("无法读取文本内容");
         else
-            ok = writeTextPdf(outPath, html, css, &error);
+            ok = PdfDocument::writeTextPdf(outPath, html, css, &error);
     } else if (suffix == QLatin1String("md") || suffix == QLatin1String("markdown")) {
         QString markdown;
         if (!readTextFile(sourcePath, &markdown))
             error = pdfTr("无法读取文本内容");
         else
-            ok = writeTextPdf(outPath, markdownToHtml(markdown), css, &error);
+            ok = PdfDocument::writeTextPdf(outPath, PdfDocument::markdownToHtml(markdown), css, &error);
     } else {
         QString text;
         if (!readTextFile(sourcePath, &text))
             return pdfTr("✗ %1：无法转换（不支持的文件类型）").arg(info.fileName());
-        ok = writeTextPdf(outPath, plainTextToHtml(text), css, &error);
+        ok = PdfDocument::writeTextPdf(outPath, PdfDocument::plainTextToHtml(text), css, &error);
     }
 
     if (!ok) {
@@ -897,7 +844,7 @@ PdfConvertWindow::PdfConvertWindow(StateStore *store, QWidget *parent)
     setFixedSize(640, 520);
 
     auto *root = contentLayout();
-    root->setContentsMargins(14, 10, 14, 12);
+    root->setContentsMargins(0, 0, 0, 0);   // 与图片篮子 / 录屏胶卷一致：内容直接对齐面板内边距
     root->setSpacing(10);
 
     auto *drop = new PdfDropZone(this);

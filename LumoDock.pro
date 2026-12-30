@@ -45,6 +45,7 @@ SOURCES += \
     ui/texttools.cpp \
     ui/livetranslate.cpp \
     ui/pdfconvert.cpp \
+    ui/pdfdocument.cpp \
     ui/viewer.cpp \
     ui/dialog.cpp \
     ui/colorpicker.cpp \
@@ -80,6 +81,7 @@ HEADERS += \
     ui/texttools.h \
     ui/livetranslate.h \
     ui/pdfconvert.h \
+    ui/pdfdocument.h \
     ui/viewer.h \
     ui/dialog.h \
     ui/colorpicker.h \

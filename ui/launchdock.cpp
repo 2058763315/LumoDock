@@ -5,6 +5,7 @@
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QDragEnterEvent>
 #include <QDragLeaveEvent>
 #include <QDragMoveEvent>
@@ -85,6 +86,29 @@ QIcon plusIcon(int iconSize)
     p.setPen(QPen(ink, 3.4, Qt::SolidLine, Qt::RoundCap));
     p.drawLine(QPointF(10, 4.5), QPointF(10, 15.5));
     p.drawLine(QPointF(4.5, 10), QPointF(15.5, 10));
+    return QIcon(pm);
+}
+
+// 快捷方式图标尚未加载完成时的占位图标：轻量绘制，不访问系统图标接口
+QIcon placeholderIcon(int iconSize)
+{
+    const qreal dpr = 2.0;
+    const qreal logical = qMax(8, iconSize);
+    QPixmap pm(qRound(logical * dpr), qRound(logical * dpr));
+    pm.setDevicePixelRatio(dpr);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(UiMode::pick("#E6EDF5", "#2C3544")));
+    p.drawRoundedRect(QRectF(1.5, 1.5, logical - 3.0, logical - 3.0),
+                      logical * 0.24, logical * 0.24);
+    p.setPen(QPen(QColor(UiMode::pick("#B8C7D9", "#5B6B80")),
+                  qMax(1.3, logical * 0.085)));
+    p.setBrush(Qt::NoBrush);
+    p.drawRoundedRect(QRectF(logical * 0.32, logical * 0.32,
+                             logical * 0.36, logical * 0.36),
+                      logical * 0.07, logical * 0.07);
     return QIcon(pm);
 }
 
@@ -294,6 +318,26 @@ LaunchDock::LaunchDock(StateStore *store, QWidget *parent)
                 [this](const QString &){ if (watchTimer_) watchTimer_->start(); });
     }
 
+    // 图标异步加载：先以占位图标显示菜单，再分帧替换为真实系统图标
+    iconLoadTimer_ = new QTimer(this);
+    iconLoadTimer_->setSingleShot(true);
+    connect(iconLoadTimer_, &QTimer::timeout, this, &LaunchDock::loadNextIconBatch);
+
+    // 滑出 / 收回使用的快照在隐藏时重建，避免打开菜单那一刻同步渲染全部控件
+    snapshotTimer_ = new QTimer(this);
+    snapshotTimer_->setSingleShot(true);
+    snapshotTimer_->setInterval(60);
+    connect(snapshotTimer_, &QTimer::timeout, this, [this]{
+        if (shown_ || sliding_ || dragActive_ || reorderButton_) return;
+        if (iconQueuePos_ < iconQueue_.size()) return;
+        if (snapshotCacheValid_) return;
+        const QPixmap pm = renderSnapshot();
+        if (!pm.isNull()) {
+            snapshotCache_ = pm;
+            snapshotCacheValid_ = true;
+        }
+    });
+
     refreshShortcuts();
 
     anim_ = new QVariantAnimation(this);
@@ -309,6 +353,7 @@ LaunchDock::LaunchDock(StateStore *store, QWidget *parent)
             sliding_ = false;
             slideSnapshot_ = QPixmap();
             hide();
+            scheduleSnapshotRefresh();
         }
     });
 
@@ -340,6 +385,7 @@ void LaunchDock::forceHidden()
     if (content_) content_->show();
     setSlideOffset(0.0);
     hide();
+    scheduleSnapshotRefresh();
 }
 
 void LaunchDock::prewarm()
@@ -362,7 +408,15 @@ void LaunchDock::prewarm()
     move(virtualRect.left() - width() - 64, virtualRect.top() + 40);
     show();
     QTimer::singleShot(0, this, [this]{
-        if (!shown_) hide();
+        if (shown_) return;
+        if (!snapshotCacheValid_ && iconQueuePos_ >= iconQueue_.size()) {
+            const QPixmap pm = renderSnapshot();
+            if (!pm.isNull()) {
+                snapshotCache_ = pm;
+                snapshotCacheValid_ = true;
+            }
+        }
+        hide();
     });
 }
 
@@ -375,6 +429,17 @@ void LaunchDock::setSlideOffset(qreal offset)
 }
 
 QPixmap LaunchDock::captureSnapshot()
+{
+    if (snapshotCacheValid_ && !snapshotCache_.isNull()
+        && qFuzzyCompare(snapshotCache_.devicePixelRatio(), devicePixelRatioF()))
+        return snapshotCache_;
+    QPixmap pm = renderSnapshot();
+    snapshotCache_ = pm;
+    snapshotCacheValid_ = !pm.isNull();
+    return pm;
+}
+
+QPixmap LaunchDock::renderSnapshot()
 {
     // 动画期间按钮不再参与逐帧绘制：开始前把完整外观渲染成一张带透明通道的静态图
     if (content_) {
@@ -391,6 +456,52 @@ QPixmap LaunchDock::captureSnapshot()
     pm.fill(Qt::transparent);
     render(&pm);
     return pm;
+}
+
+void LaunchDock::invalidateSnapshot()
+{
+    snapshotCacheValid_ = false;
+}
+
+void LaunchDock::scheduleSnapshotRefresh()
+{
+    if (snapshotTimer_) snapshotTimer_->start();
+}
+
+void LaunchDock::loadNextIconBatch()
+{
+    QHash<QString, QIcon> &iconCache = fileIconCache();
+    if (iconCache.size() > 512) iconCache.clear();
+    if (iconQueuePos_ >= iconQueue_.size()) {
+        scheduleSnapshotRefresh();
+        return;
+    }
+    QFileIconProvider iconProvider;
+    QElapsedTimer budget;
+    budget.start();
+    bool changed = false;
+    while (iconQueuePos_ < iconQueue_.size() && budget.elapsed() < 6) {
+        const PendingIcon req = iconQueue_.at(iconQueuePos_++);
+        if (req.index < 0 || req.index >= itemButtons_.size()) continue;
+        if (req.index >= orderedPaths_.size() || orderedPaths_.at(req.index) != req.path)
+            continue;
+        QToolButton *btn = itemButtons_.at(req.index);
+        if (!btn) continue;
+        QIcon icon = iconCache.value(req.iconKey);
+        if (icon.isNull()) {
+            icon = iconProvider.icon(QFileInfo(req.path));
+            if (icon.isNull()) icon = style()->standardIcon(QStyle::SP_FileIcon);
+            iconCache.insert(req.iconKey, icon);
+        }
+        btn->setIcon(icon);
+        changed = true;
+    }
+    if (changed) invalidateSnapshot();
+    if (iconQueuePos_ < iconQueue_.size()) {
+        iconLoadTimer_->start(1);
+    } else {
+        scheduleSnapshotRefresh();
+    }
 }
 
 void LaunchDock::finishSlide()
@@ -417,6 +528,13 @@ void LaunchDock::refreshUiMode()
     for (QToolButton *btn : itemButtons_) {
         if (btn) btn->setStyleSheet(buttonStyle());
     }
+    for (int i = iconQueuePos_; i < iconQueue_.size(); ++i) {
+        const PendingIcon &req = iconQueue_.at(i);
+        if (req.index >= 0 && req.index < itemButtons_.size() && itemButtons_.at(req.index))
+            itemButtons_.at(req.index)->setIcon(placeholderIcon(m.icon));
+    }
+    invalidateSnapshot();
+    scheduleSnapshotRefresh();
     update();
 }
 
@@ -499,6 +617,12 @@ void LaunchDock::refreshShortcuts()
     }
     lastSignature_ = signature;
 
+    // 重建列表前取消旧的图标加载任务；真实图标稍后分帧加载，先用占位图标立即显示
+    if (iconLoadTimer_) iconLoadTimer_->stop();
+    iconQueue_.clear();
+    iconQueuePos_ = 0;
+    invalidateSnapshot();
+
     // 按屏幕可用高度计算每列最多放几个；一列放不下就向右扩充新列
     const int maxHeight = maxDockHeight();
     const int itemAreaMax = maxHeight - 2 * kDockMargin - m.button - kButtonSpacing;
@@ -516,7 +640,6 @@ void LaunchDock::refreshShortcuts()
     }
     itemButtons_.clear();
 
-    QFileIconProvider iconProvider;
     QHash<QString, QIcon> &iconCache = fileIconCache();
     if (iconCache.size() > 512) iconCache.clear();
     for (int i = 0; i < count; ++i) {
@@ -532,9 +655,12 @@ void LaunchDock::refreshShortcuts()
             + QString::number(fi.lastModified().toMSecsSinceEpoch());
         QIcon icon = iconCache.value(iconKey);
         if (icon.isNull()) {
-            icon = iconProvider.icon(fi);
-            if (icon.isNull()) icon = style()->standardIcon(QStyle::SP_FileIcon);
-            iconCache.insert(iconKey, icon);
+            icon = placeholderIcon(m.icon);
+            PendingIcon pending;
+            pending.index = i;
+            pending.path = path;
+            pending.iconKey = iconKey;
+            iconQueue_.append(pending);
         }
         btn->setIcon(icon);
         const QString name = fi.completeBaseName().isEmpty()
@@ -567,6 +693,12 @@ void LaunchDock::refreshShortcuts()
     desiredHeight_ = 2 * kDockMargin + gridHeight
         + (rows > 0 ? kButtonSpacing : 0) + m.button;
     updateDockSize();
+    if (!iconQueue_.isEmpty() && iconLoadTimer_) {
+        iconQueuePos_ = 0;
+        iconLoadTimer_->start(0);
+    } else {
+        scheduleSnapshotRefresh();
+    }
     // 添加 / 移除导致尺寸变化时，若菜单正在显示则重新贴边并保持垂直居中
     if (shown_ && anim_ && anim_->state() != QAbstractAnimation::Running
         && !screenGeom_.isEmpty()) {
@@ -581,6 +713,7 @@ void LaunchDock::updateDockSize()
 {
     const int maxHeight = maxDockHeight();
     const int h = qMin(desiredHeight_, maxHeight);
+    if (width() != desiredWidth_ || height() != h) invalidateSnapshot();
     setFixedSize(desiredWidth_, h);
     if (content_) {
         content_->setFixedSize(desiredWidth_, h);
@@ -812,6 +945,7 @@ void LaunchDock::updateReorder(const QPoint &globalPos)
         grid_->addWidget(itemButtons_.at(i), r, c, Qt::AlignCenter);
     }
     if (reorderButton_) reorderButton_->raise();
+    invalidateSnapshot();
 }
 
 void LaunchDock::finishReorder()
@@ -825,6 +959,8 @@ void LaunchDock::finishReorder()
     holdOpen_ = false;
     awaySince_ = -1;
     saveOrder();
+    invalidateSnapshot();
+    scheduleSnapshotRefresh();
 }
 
 void LaunchDock::saveOrder()
@@ -907,8 +1043,10 @@ void LaunchDock::showOnSide(bool left)
     const QRect avail = screen->availableGeometry();
     const int maxHeight = qMax(120, avail.height() - 24);
     const int targetHeight = qMin(desiredHeight_, maxHeight);
-    if (width() != desiredWidth_ || height() != targetHeight)
+    if (width() != desiredWidth_ || height() != targetHeight) {
+        invalidateSnapshot();
         setFixedSize(desiredWidth_, targetHeight);
+    }
     if (content_ && (content_->width() != desiredWidth_ || content_->height() != targetHeight))
         content_->setFixedSize(desiredWidth_, targetHeight);
     screenGeom_ = avail;

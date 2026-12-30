@@ -48,7 +48,11 @@ private:
     void showOnSide(bool left);
     void hideDock();
     void setSlideOffset(qreal offset);   // 滑出 / 收回动画：窗口不动，只平移内容层
-    QPixmap captureSnapshot();           // 把当前完整外观截成静态图，动画期间只做贴图
+    QPixmap captureSnapshot();           // 优先返回缓存的静态外观快照
+    QPixmap renderSnapshot();            // 把当前完整外观截成静态图，动画期间只做贴图
+    void invalidateSnapshot();           // 内容变化后标记快照失效
+    void scheduleSnapshotRefresh();      // 空闲时在后台重建快照缓存，避免滑出瞬间渲染卡顿
+    void loadNextIconBatch();            // 分帧加载快捷方式图标，先以占位图标显示
     void finishSlide();                  // 滑出动画结束：撤掉快照，恢复真实控件交互
     void updateDockSize();
     void chooseShortcuts();
@@ -61,9 +65,21 @@ private:
     void saveOrder();
     QString shortcutsDir() const;
 
+    struct PendingIcon {
+        int index = -1;
+        QString path;
+        QString iconKey;
+    };
+
     StateStore *store_;
     QTimer *timer_ = nullptr;
     QTimer *watchTimer_ = nullptr;
+    QTimer *iconLoadTimer_ = nullptr;
+    QTimer *snapshotTimer_ = nullptr;
+    QVector<PendingIcon> iconQueue_;
+    int iconQueuePos_ = 0;
+    QPixmap snapshotCache_;
+    bool snapshotCacheValid_ = false;
     QVariantAnimation *anim_ = nullptr;
     QWidget *content_ = nullptr;
     QWidget *gridHost_ = nullptr;

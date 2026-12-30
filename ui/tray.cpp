@@ -47,8 +47,9 @@ TrayController::TrayController(StateStore *store, QObject *parent)
     icon_->setContextMenu(menu_);
     connect(icon_, &QSystemTrayIcon::activated, this,
             [this](QSystemTrayIcon::ActivationReason r) {
-                if (r == QSystemTrayIcon::Trigger || r == QSystemTrayIcon::DoubleClick)
-                    emit toggleRequested();
+                // 仅响应单击：Windows 双击会先发 Trigger 再发 DoubleClick，避免重复切换
+                if (r == QSystemTrayIcon::Trigger)
+                    emit settingsToggleRequested();
             });
 }
 

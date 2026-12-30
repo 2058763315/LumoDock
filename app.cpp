@@ -289,6 +289,10 @@ void AppController::connectAll()
     connect(tray_, &TrayController::toggleRequested, this, [this]{
         if (shelf_) shelf_->toggleShelf();
     });
+    connect(tray_, &TrayController::settingsToggleRequested, this, [this]{
+        if (settings_ && settings_->isVisible()) settings_->hide();
+        else onSettings();
+    });
     connect(tray_, &TrayController::basketRequested, this, &AppController::onBasket);
     connect(tray_, &TrayController::textsRequested, this, &AppController::onTexts);
     connect(tray_, &TrayController::recordingsRequested, this, &AppController::onRecordings);
@@ -660,7 +664,7 @@ void AppController::onColorPicker()
     });
 }
 
-// 设置界面：仅从托盘右键菜单打开，显示在屏幕正中间
+// 设置界面：托盘图标单击切换显示 / 隐藏，托盘右键「设置…」始终打开显示
 void AppController::onSettings()
 {
     if (!settings_) {
