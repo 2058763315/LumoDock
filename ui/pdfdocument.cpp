@@ -2576,6 +2576,22 @@ QString adaptCustomCss(const QString &rawCss, QMarginsF *pageMarginsMm)
             QStringLiteral("small"), QStringLiteral("mark")
         };
         if (passthrough.contains(t)) return { t };
+        // 渲染器自身生成的内部类名（自带模板 / 用户自写 Qt 子集 CSS 时直接放行）
+        static const QSet<QString> internalClasses = {
+            QStringLiteral(".strike"), QStringLiteral(".quote"), QStringLiteral(".qbar"),
+            QStringLiteral(".qbody"), QStringLiteral(".qbar2"), QStringLiteral(".qbody2"),
+            QStringLiteral(".codebox"), QStringLiteral(".codehead"), QStringLiteral(".codecell"),
+            QStringLiteral(".codepre"), QStringLiteral(".kw"), QStringLiteral(".str"),
+            QStringLiteral(".cm"), QStringLiteral(".num"), QStringLiteral(".key"),
+            QStringLiteral(".var"), QStringLiteral(".tbl"), QStringLiteral(".tcell"),
+            QStringLiteral(".altcell"), QStringLiteral(".deflist"), QStringLiteral(".defterm"),
+            QStringLiteral(".defdesc"), QStringLiteral(".mathbox"), QStringLiteral(".mathcell"),
+            QStringLiteral(".math-inline"), QStringLiteral(".footnote-title"),
+            QStringLiteral(".footnotes"), QStringLiteral(".footnote"), QStringLiteral(".fnref"),
+            QStringLiteral(".task-box"), QStringLiteral(".task-todo"), QStringLiteral(".img-alt"),
+            QStringLiteral(".plain")
+        };
+        if (internalClasses.contains(t)) return { t };
         if (t == QLatin1String(".hljs-keyword") || t == QLatin1String(".hljs-selector-tag"))
             return { QStringLiteral(".kw") };
         if (t == QLatin1String(".hljs-string") || t == QLatin1String(".hljs-attr"))
