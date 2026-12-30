@@ -1732,10 +1732,12 @@ QString renderBlocks(const QStringList &lines, MarkdownContext &ctx, int quoteDe
                     for (int r = 0; r < rows.size(); ++r) {
                         table += r % 2 == 1 ? QStringLiteral("<tr class=\"alt\">") : QStringLiteral("<tr>");
                         const QStringList &cells = rows.at(r);
+                        const QString cellClass = r % 2 == 1
+                            ? QStringLiteral("tcell altcell") : QStringLiteral("tcell");
                         for (int c = 0; c < cols; ++c) {
                             const int align = c < aligns.size() ? aligns.at(c) : 0;
                             const QString cell = c < cells.size() ? cells.at(c) : QString();
-                            table += QStringLiteral("<td align=\"") + alignAttr(align)
+                            table += QStringLiteral("<td class=\"") + cellClass + QStringLiteral("\" align=\"") + alignAttr(align)
                                 + QStringLiteral("\" width=\"") + QString::number(percents.at(c))
                                 + QStringLiteral("%\">") + renderInline(cell, ctx) + QStringLiteral("</td>");
                         }
@@ -1906,6 +1908,47 @@ QString defaultCss()
         ".footnotes{background-color:#f8fafc;padding:6px 10px;}"
         ".footnote{font-size:12px;color:#64748b;margin-top:2px;margin-bottom:2px;}"
         ".plain{font-family:'Microsoft YaHei UI','Microsoft YaHei';font-size:14px;color:#334155;}");
+}
+
+QString structuralCss()
+{
+    // 外部自定义 CSS 生效时的中性基础样式：只保证渲染器生成的特殊结构可见，
+    // 主题颜色 / 字号 / 间距交给用户 CSS 覆盖。
+    return QStringLiteral(
+        "body{font-family:'Microsoft YaHei UI','Microsoft YaHei','Segoe UI';font-size:14px;color:#24292f;line-height:1.5;}"
+        "p{margin-top:3px;margin-bottom:7px;}"
+        "a{color:#0969da;text-decoration:underline;}"
+        "b,strong{font-weight:700;}i,em{font-style:italic;}"
+        ".strike{text-decoration:line-through;}"
+        "code{font-family:'Consolas','Courier New';background-color:#f3f5f8;}"
+        "pre,.codepre{font-family:'Consolas','Courier New';font-size:12px;color:#24292f;margin-top:0px;margin-bottom:0px;line-height:1.5;}"
+        ".codebox{background-color:#f6f8fa;border:none;margin-top:6px;margin-bottom:10px;}"
+        ".codehead{background-color:#eef1f4;color:#57606a;font-family:'Consolas','Segoe UI';font-size:11px;font-weight:700;padding:4px 10px;border:none;}"
+        ".codecell{background-color:#f6f8fa;padding:8px 11px;border:1px solid #d0d7de;}"
+        ".kw{color:#0969da;font-weight:700;}.str{color:#0a3069;}.cm{color:#6e7781;font-style:italic;}"
+        ".num{color:#0550ae;}.key{color:#8250df;}.var{color:#953800;}"
+        "table{border-collapse:collapse;}"
+        ".tbl{margin-top:6px;margin-bottom:10px;}"
+        "th{background-color:#f6f8fa;color:#24292f;font-weight:700;padding:6px 9px;border:1px solid #d0d7de;}"
+        ".tcell{padding:6px 9px;border:1px solid #d0d7de;color:#24292f;}"
+        ".quote{border:none;background-color:#ffffff;margin-top:5px;margin-bottom:8px;}"
+        ".qbar{background-color:#d0d7de;padding:0px;border:none;}"
+        ".qbody{background-color:#f6f8fa;padding:8px 12px;border:none;color:#57606a;}"
+        ".qbar2{background-color:#d0d7de;padding:0px;border:none;}"
+        ".qbody2{background-color:#f6f8fa;padding:8px 12px;border:none;color:#57606a;}"
+        ".deflist{margin-top:5px;margin-bottom:9px;}"
+        ".defterm{width:22%;font-weight:700;background-color:#f6f8fa;padding:5px 9px;border:1px solid #d0d7de;}"
+        ".defdesc{color:#57606a;padding:5px 9px;border:1px solid #d0d7de;}"
+        ".mathbox{margin-top:6px;margin-bottom:10px;}"
+        ".mathcell{background-color:#f6f8fa;border:1px solid #d0d7de;padding:10px 14px;color:#24292f;font-family:'Cambria Math','Microsoft YaHei UI';font-size:15px;text-align:center;}"
+        ".math-inline{font-family:'Cambria Math','Microsoft YaHei UI';}"
+        "sup{font-size:10px;}"
+        "hr{color:#d0d7de;background-color:#d0d7de;margin-top:12px;margin-bottom:12px;}"
+        ".fnref{font-weight:700;}.task-box{font-weight:700;}.task-todo{color:#8c959f;}.img-alt{color:#9a5b00;}"
+        ".footnote-title{font-size:13px;font-weight:700;margin-top:6px;margin-bottom:4px;}"
+        ".footnotes{background-color:#f6f8fa;padding:6px 10px;}"
+        ".footnote{font-size:12px;color:#57606a;margin-top:2px;margin-bottom:2px;}"
+        ".plain{font-family:'Microsoft YaHei UI','Microsoft YaHei';font-size:14px;color:#24292f;}");
 }
 
 QString markdownToHtml(const QString &markdown)
@@ -2190,12 +2233,414 @@ QString extractHtmlTitle(const QString &html)
 
 } // namespace
 
-bool writeTextPdf(const QString &outPath, const QString &html, const QString &css, QString *error)
+QString adaptCustomCss(const QString &rawCss, QMarginsF *pageMarginsMm)
+{
+    QString css = rawCss;
+    if (css.startsWith(QChar(0xFEFF))) css.remove(0, 1);
+    css.remove(QRegularExpression(QStringLiteral("/\\*.*?\\*/"),
+                                  QRegularExpression::DotMatchesEverythingOption));
+
+    auto findBlockEnd = [](const QString &s, int openBrace) -> int {
+        int depth = 0;
+        for (int i = openBrace; i < s.size(); ++i) {
+            if (s.at(i) == QLatin1Char('{')) ++depth;
+            else if (s.at(i) == QLatin1Char('}')) {
+                --depth;
+                if (depth == 0) return i;
+            }
+        }
+        return int(s.size()) - 1;
+    };
+
+    auto parseLengthToMm = [](const QString &tok, bool *ok) -> double {
+        static const QRegularExpression re(QStringLiteral("^([0-9]*\\.?[0-9]+)\\s*(mm|cm|in|pt|px)?$"),
+                                           QRegularExpression::CaseInsensitiveOption);
+        const QRegularExpressionMatch m = re.match(tok.trimmed());
+        if (!m.hasMatch()) { *ok = false; return 0.0; }
+        *ok = true;
+        const double n = m.captured(1).toDouble();
+        const QString unit = m.captured(2).toLower();
+        if (unit == QLatin1String("cm")) return n * 10.0;
+        if (unit == QLatin1String("in")) return n * 25.4;
+        if (unit == QLatin1String("pt")) return n * 25.4 / 72.0;
+        if (unit == QLatin1String("px")) return n * 25.4 / 96.0;
+        return n;
+    };
+
+    // 1) 解析 @page 页边距，并移除所有 at-rule（@page / @media / @font-face 等）
+    QString stripped;
+    stripped.reserve(css.size());
+    int i = 0;
+    while (i < css.size()) {
+        if (css.at(i) == QLatin1Char('@')) {
+            const int brace = css.indexOf(QLatin1Char('{'), i);
+            const int semi = css.indexOf(QLatin1Char(';'), i);
+            if (semi >= 0 && (brace < 0 || semi < brace)) { i = semi + 1; continue; }
+            if (brace < 0) break;
+            const int end = findBlockEnd(css, brace);
+            const QString header = css.mid(i, brace - i).trimmed();
+            if (pageMarginsMm
+                && header.compare(QStringLiteral("@page"), Qt::CaseInsensitive) == 0) {
+                const QString body = css.mid(brace + 1, end - brace - 1);
+                static const QRegularExpression marginRe(
+                    QStringLiteral("(?:^|[;{\\s])margin\\s*:\\s*([^;]+);"),
+                    QRegularExpression::CaseInsensitiveOption);
+                const QRegularExpressionMatch m = marginRe.match(body);
+                if (m.hasMatch()) {
+                    const QStringList toks = m.captured(1).trimmed().split(
+                        QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+                    QVector<double> vals;
+                    bool allOk = toks.size() >= 1 && toks.size() <= 4;
+                    for (const QString &t : toks) {
+                        bool ok = false;
+                        vals.append(parseLengthToMm(t, &ok));
+                        if (!ok) { allOk = false; break; }
+                    }
+                    if (allOk) {
+                        double top = 12, right = 12, bottom = 12, left = 12;
+                        if (vals.size() == 1) { top = right = bottom = left = vals[0]; }
+                        else if (vals.size() == 2) { top = bottom = vals[0]; right = left = vals[1]; }
+                        else if (vals.size() == 3) { top = vals[0]; right = left = vals[1]; bottom = vals[2]; }
+                        else if (vals.size() == 4) { top = vals[0]; right = vals[1]; bottom = vals[2]; left = vals[3]; }
+                        auto clampMm = [](double v) { return qBound(0.0, v, 50.0); };
+                        *pageMarginsMm = QMarginsF(clampMm(left), clampMm(top),
+                                                   clampMm(right), clampMm(bottom));
+                    }
+                }
+            }
+            i = end + 1;
+            continue;
+        }
+        stripped.append(css.at(i));
+        ++i;
+    }
+    css = stripped;
+
+    // 2) 解析普通规则与 CSS 变量
+    struct RawRule {
+        QString selectorText;
+        QVector<QPair<QString, QString>> decls;
+    };
+    QVector<RawRule> rawRules;
+    QHash<QString, QString> vars;
+    i = 0;
+    while (i < css.size()) {
+        const int brace = css.indexOf(QLatin1Char('{'), i);
+        if (brace < 0) break;
+        const QString sel = css.mid(i, brace - i).trimmed();
+        const int end = findBlockEnd(css, brace);
+        const QString declText = css.mid(brace + 1, end - brace - 1);
+        i = end + 1;
+        if (sel.isEmpty()) continue;
+        RawRule rule;
+        rule.selectorText = sel;
+        const QStringList parts = declText.split(QLatin1Char(';'));
+        for (const QString &part : parts) {
+            const QString d = part.trimmed();
+            if (d.isEmpty()) continue;
+            const int colon = d.indexOf(QLatin1Char(':'));
+            if (colon <= 0) continue;
+            const QString prop = d.left(colon).trimmed().toLower();
+            QString val = d.mid(colon + 1).trimmed();
+            val.remove(QRegularExpression(QStringLiteral("!\\s*important\\s*$"),
+                                          QRegularExpression::CaseInsensitiveOption));
+            if (prop.startsWith(QStringLiteral("--"))) {
+                if (!val.isEmpty()) vars.insert(prop, val);
+                continue;
+            }
+            rule.decls.append(qMakePair(prop, val));
+        }
+        rawRules.append(rule);
+    }
+
+    auto resolveVars = [&](const QString &input, bool *ok) -> QString {
+        *ok = true;
+        QString val = input;
+        static const QRegularExpression varRe(
+            QStringLiteral("var\\s*\\(\\s*(--[A-Za-z0-9_-]+)\\s*(?:,\\s*([^()]*?))?\\s*\\)"));
+        for (int pass = 0; pass < 6; ++pass) {
+            QString out;
+            int pos = 0;
+            bool changed = false;
+            auto it = varRe.globalMatch(val);
+            while (it.hasNext()) {
+                const QRegularExpressionMatch m = it.next();
+                out += val.mid(pos, m.capturedStart() - pos);
+                const QString name = m.captured(1);
+                const QString fallback = m.captured(2).trimmed();
+                if (vars.contains(name)) out += vars.value(name);
+                else if (!fallback.isEmpty()) out += fallback;
+                else *ok = false;
+                pos = m.capturedEnd();
+                changed = true;
+            }
+            if (!changed) break;
+            out += val.mid(pos);
+            val = out;
+        }
+        if (!*ok) return QString();
+        if (val.contains(QStringLiteral("var("), Qt::CaseInsensitive)) {
+            *ok = false;
+            return QString();
+        }
+        return val;
+    };
+
+    auto fontSizeToPx = [](const QString &v) -> double {
+        static const QRegularExpression re(QStringLiteral("([0-9]*\\.?[0-9]+)\\s*(px|pt|em|rem|%)"),
+                                           QRegularExpression::CaseInsensitiveOption);
+        const QRegularExpressionMatch m = re.match(v.trimmed());
+        if (!m.hasMatch()) return 0.0;
+        const double n = m.captured(1).toDouble();
+        const QString unit = m.captured(2).toLower();
+        if (unit == QLatin1String("px")) return n;
+        if (unit == QLatin1String("pt")) return n * 96.0 / 72.0;
+        return 0.0;
+    };
+
+    // 以 body 字号作为 em / rem 换算基准（10.5pt ≈ 14px）
+    double baseFontPx = 14.0;
+    for (const RawRule &r : rawRules) {
+        const QStringList sels = r.selectorText.split(QLatin1Char(','));
+        bool isBody = false;
+        for (const QString &s : sels) {
+            const QString t = s.trimmed();
+            if (t == QLatin1String("body") || t == QLatin1String(".markdown-body")) isBody = true;
+        }
+        if (!isBody) continue;
+        for (const auto &d : r.decls) {
+            if (d.first != QLatin1String("font-size")) continue;
+            bool ok = true;
+            const QString v = resolveVars(d.second, &ok);
+            if (!ok) continue;
+            const double px = fontSizeToPx(v);
+            if (px > 4.0 && px < 80.0) baseFontPx = px;
+        }
+    }
+
+    auto convertUnits = [&](const QString &input) -> QString {
+        static const QRegularExpression emRe(QStringLiteral("([0-9]*\\.?[0-9]+)\\s*(?:em|rem)\\b"),
+                                             QRegularExpression::CaseInsensitiveOption);
+        QString out;
+        int pos = 0;
+        auto it = emRe.globalMatch(input);
+        while (it.hasNext()) {
+            const QRegularExpressionMatch m = it.next();
+            out += input.mid(pos, m.capturedStart() - pos);
+            const double n = m.captured(1).toDouble();
+            out += QString::number(qRound(n * baseFontPx)) + QStringLiteral("px");
+            pos = m.capturedEnd();
+        }
+        out += input.mid(pos);
+        return out;
+    };
+
+    static const QSet<QString> unsupported = {
+        QStringLiteral("border-radius"), QStringLiteral("box-shadow"),
+        QStringLiteral("border-right"), QStringLiteral("border-top"), QStringLiteral("border-bottom"),
+        QStringLiteral("border-left-width"), QStringLiteral("border-left-style"), QStringLiteral("border-left-color"),
+        QStringLiteral("page-break-before"), QStringLiteral("page-break-after"), QStringLiteral("page-break-inside"),
+        QStringLiteral("break-before"), QStringLiteral("break-after"), QStringLiteral("break-inside"),
+        QStringLiteral("orphans"), QStringLiteral("widows"), QStringLiteral("hyphens"),
+        QStringLiteral("word-wrap"), QStringLiteral("word-break"), QStringLiteral("overflow"),
+        QStringLiteral("overflow-x"), QStringLiteral("overflow-y"), QStringLiteral("white-space"),
+        QStringLiteral("transform"), QStringLiteral("max-width"), QStringLiteral("min-width"),
+        QStringLiteral("max-height"), QStringLiteral("min-height"),
+        QStringLiteral("print-color-adjust"), QStringLiteral("-webkit-print-color-adjust"),
+        QStringLiteral("display"), QStringLiteral("position"), QStringLiteral("top"),
+        QStringLiteral("left"), QStringLiteral("right"), QStringLiteral("bottom"), QStringLiteral("z-index"),
+        QStringLiteral("content"), QStringLiteral("counter-reset"), QStringLiteral("counter-increment"),
+        QStringLiteral("flex"), QStringLiteral("flex-direction"), QStringLiteral("gap"),
+        QStringLiteral("grid-template-columns"), QStringLiteral("box-sizing"),
+        QStringLiteral("border-collapse"), QStringLiteral("border-spacing"),
+        QStringLiteral("outline"), QStringLiteral("cursor"), QStringLiteral("opacity"),
+        QStringLiteral("visibility"), QStringLiteral("float"), QStringLiteral("clear"),
+        QStringLiteral("list-style"), QStringLiteral("direction"), QStringLiteral("transition")
+    };
+
+    // 将单条声明解析、展开为 Qt 可用的属性列表
+    auto normalizedDecls = [&](const RawRule &rule) {
+        QVector<QPair<QString, QString>> out;
+        for (const auto &d : rule.decls) {
+            const QString prop = d.first;
+            bool ok = true;
+            QString val = resolveVars(d.second, &ok);
+            if (!ok || val.trimmed().isEmpty()) continue;
+            val = convertUnits(val.trimmed());
+
+            if (prop == QLatin1String("background")) {
+                if (val.contains(QStringLiteral("url("), Qt::CaseInsensitive)
+                    || val.contains(QStringLiteral("gradient("), Qt::CaseInsensitive))
+                    continue;
+                static const QRegularExpression colorRe(
+                    QStringLiteral("(#[0-9a-fA-F]{3,8}|rgba?\\([^)]*\\))"));
+                const QRegularExpressionMatch cm = colorRe.match(val);
+                QString color;
+                if (cm.hasMatch()) color = cm.captured(1);
+                else if (!val.contains(QLatin1Char(' '))) color = val;
+                if (!color.isEmpty())
+                    out.append(qMakePair(QStringLiteral("background-color"), color));
+                continue;
+            }
+            if (prop.startsWith(QStringLiteral("-webkit-")) || prop.startsWith(QStringLiteral("--")))
+                continue;
+            if (prop.startsWith(QStringLiteral("border-left"))) {
+                if (prop == QLatin1String("border-left"))
+                    out.append(qMakePair(prop, val));
+                continue;
+            }
+            if (unsupported.contains(prop)) continue;
+            if (prop == QLatin1String("margin")) {
+                const QStringList toks = val.split(QRegularExpression(QStringLiteral("\\s+")),
+                                                   Qt::SkipEmptyParts);
+                if (toks.isEmpty() || toks.contains(QStringLiteral("auto"), Qt::CaseInsensitive))
+                    continue;
+                QString t, r, b, l;
+                if (toks.size() == 1) t = r = b = l = toks[0];
+                else if (toks.size() == 2) { t = b = toks[0]; r = l = toks[1]; }
+                else if (toks.size() == 3) { t = toks[0]; r = l = toks[1]; b = toks[2]; }
+                else { t = toks[0]; r = toks[1]; b = toks[2]; l = toks[3]; }
+                out.append(qMakePair(QStringLiteral("margin-top"), t));
+                out.append(qMakePair(QStringLiteral("margin-right"), r));
+                out.append(qMakePair(QStringLiteral("margin-bottom"), b));
+                out.append(qMakePair(QStringLiteral("margin-left"), l));
+                continue;
+            }
+            out.append(qMakePair(prop, val));
+        }
+        return out;
+    };
+
+    auto appendRule = [](QStringList &out, const QString &selector,
+                         const QVector<QPair<QString, QString>> &decls,
+                         int filter) {
+        // filter: 0 全部 1 pre 文本 2 pre 盒模型 3 pre 外边距 4 引用块正文
+        QStringList items;
+        for (const auto &d : decls) {
+            const QString &p = d.first;
+            if (p == QLatin1String("border-left")) continue;
+            bool use = false;
+            if (filter == 0 || filter == 4) use = true;
+            else if (filter == 1) {
+                use = p == QLatin1String("color") || p == QLatin1String("font-family")
+                    || p == QLatin1String("font-size") || p == QLatin1String("font-weight")
+                    || p == QLatin1String("font-style") || p == QLatin1String("line-height")
+                    || p == QLatin1String("text-align");
+            } else if (filter == 2) {
+                use = p == QLatin1String("background-color") || p == QLatin1String("border")
+                    || p == QLatin1String("padding");
+            } else if (filter == 3) {
+                use = p.startsWith(QStringLiteral("margin"));
+            }
+            if (use) items.append(p + QLatin1Char(':') + d.second);
+        }
+        if (!items.isEmpty())
+            out.append(selector + QLatin1Char('{') + items.join(QLatin1Char(';')) + QLatin1Char('}'));
+    };
+
+    auto extractColor = [](const QString &val) -> QString {
+        static const QRegularExpression re(
+            QStringLiteral("(#[0-9a-fA-F]{3,8}|rgba?\\([^)]*\\)|\\b(?:white|black|gray|grey|red|green|blue|silver|navy|transparent)\\b)"),
+            QRegularExpression::CaseInsensitiveOption);
+        const QRegularExpressionMatch m = re.match(val);
+        return m.hasMatch() ? m.captured(0) : QString();
+    };
+
+    auto mapSelector = [](const QString &sel) -> QStringList {
+        const QString t = sel.trimmed();
+        if (t.isEmpty()) return {};
+        if (t.contains(QLatin1Char(':')) || t.contains(QLatin1Char('>'))
+            || t.contains(QLatin1Char('+')) || t.contains(QLatin1Char('~'))
+            || t.contains(QLatin1Char('[')))
+            return {};
+        if (t == QLatin1String("body") || t == QLatin1String(".markdown-body")) return { QStringLiteral("body") };
+        if (t == QLatin1String("html")) return {};
+        if (t == QLatin1String("blockquote")) return { QStringLiteral(".qbody") };
+        if (t == QLatin1String("pre")) return { QStringLiteral("pre") };
+        if (t == QLatin1String("code") || t == QLatin1String("kbd") || t == QLatin1String("samp"))
+            return { QStringLiteral("code") };
+        if (t == QLatin1String("table")) return { QStringLiteral(".tbl") };
+        if (t == QLatin1String("th")) return { QStringLiteral("th") };
+        if (t == QLatin1String("td")) return { QStringLiteral(".tcell") };
+        if (t == QLatin1String(".tbl tr.alt td")) return { QStringLiteral(".altcell") };
+        if (t == QLatin1String("thead") || t == QLatin1String("tbody")
+            || t == QLatin1String("tfoot") || t == QLatin1String("tr"))
+            return {};
+        if (t == QLatin1String("img") || t == QLatin1String("figure")) return {};
+        static const QSet<QString> passthrough = {
+            QStringLiteral("a"), QStringLiteral("hr"), QStringLiteral("p"), QStringLiteral("ul"),
+            QStringLiteral("ol"), QStringLiteral("li"), QStringLiteral("sup"), QStringLiteral("sub"),
+            QStringLiteral("h1"), QStringLiteral("h2"), QStringLiteral("h3"), QStringLiteral("h4"),
+            QStringLiteral("h5"), QStringLiteral("h6"), QStringLiteral("b"), QStringLiteral("strong"),
+            QStringLiteral("i"), QStringLiteral("em"), QStringLiteral("del"), QStringLiteral("s"),
+            QStringLiteral("small"), QStringLiteral("mark")
+        };
+        if (passthrough.contains(t)) return { t };
+        if (t == QLatin1String(".hljs-keyword") || t == QLatin1String(".hljs-selector-tag"))
+            return { QStringLiteral(".kw") };
+        if (t == QLatin1String(".hljs-string") || t == QLatin1String(".hljs-attr"))
+            return { QStringLiteral(".str") };
+        if (t == QLatin1String(".hljs-comment")) return { QStringLiteral(".cm") };
+        if (t == QLatin1String(".hljs-number") || t == QLatin1String(".hljs-literal"))
+            return { QStringLiteral(".num") };
+        if (t == QLatin1String(".hljs-title") || t == QLatin1String(".hljs-function"))
+            return { QStringLiteral(".key") };
+        return {};
+    };
+
+    QStringList outRules;
+    for (const RawRule &r : rawRules) {
+        const QVector<QPair<QString, QString>> decls = normalizedDecls(r);
+        if (decls.isEmpty()) continue;
+        const QStringList sels = r.selectorText.split(QLatin1Char(','));
+        for (const QString &rawSel : sels) {
+            const QString sel = rawSel.trimmed();
+            if (sel.isEmpty() || sel.contains(QLatin1Char(':')) || sel.contains(QLatin1Char('>'))
+                || sel.contains(QLatin1Char('+')) || sel.contains(QLatin1Char('~'))
+                || sel.contains(QLatin1Char('[')))
+                continue;
+            if (sel == QLatin1String("blockquote")) {
+                appendRule(outRules, QStringLiteral(".qbody"), decls, 4);
+                appendRule(outRules, QStringLiteral(".qbody2"), decls, 4);
+                // 把 CSS 的左边框颜色映射到渲染器的引用色条
+                for (const auto &d : decls) {
+                    if (d.first != QLatin1String("border-left")) continue;
+                    const QString color = extractColor(d.second);
+                    if (!color.isEmpty()) {
+                        outRules.append(QStringLiteral(".qbar{background-color:") + color + QStringLiteral(";}"));
+                        outRules.append(QStringLiteral(".qbar2{background-color:") + color + QStringLiteral(";}"));
+                    }
+                }
+                continue;
+            }
+            if (sel == QLatin1String("pre")) {
+                appendRule(outRules, QStringLiteral("pre"), decls, 1);
+                appendRule(outRules, QStringLiteral(".codecell"), decls, 2);
+                appendRule(outRules, QStringLiteral(".codebox"), decls, 3);
+                continue;
+            }
+            const QStringList targets = mapSelector(sel);
+            for (const QString &target : targets)
+                appendRule(outRules, target, decls, 0);
+        }
+    }
+    return outRules.join(QLatin1Char('\n'));
+}
+
+bool writeTextPdf(const QString &outPath, const QString &html, const QString &css, QString *error,
+                  const QMarginsF &pageMarginsMm)
 {
     QDir().mkpath(QFileInfo(outPath).absolutePath());
     QPdfWriter writer(outPath);
     writer.setPageSize(QPageSize(QPageSize::A4));
-    writer.setPageMargins(QMarginsF(12, 12, 12, 12), QPageLayout::Millimeter);
+    // 页边距：默认 12mm，可来自自定义 CSS 的 @page margin 声明
+    QMarginsF margins = pageMarginsMm;
+    auto clampMargin = [](qreal v) { return qBound<qreal>(0.0, v, 50.0); };
+    margins.setLeft(clampMargin(margins.left()));
+    margins.setTop(clampMargin(margins.top()));
+    margins.setRight(clampMargin(margins.right()));
+    margins.setBottom(clampMargin(margins.bottom()));
+    writer.setPageMargins(margins, QPageLayout::Millimeter);
     writer.setResolution(96);   // CSS px 按 96 DPI 映射，避免文字偏小
 
     // 手动分页绘制：QTextDocument::print 会额外叠加约 2cm 页边距，

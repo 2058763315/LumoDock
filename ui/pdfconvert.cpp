@@ -571,7 +571,12 @@ exit 0
     return fixed.exists() && fixed.size() > 0;
 }
 
-QString cssForFileCore(const QString &sourcePath, const QString &selectedCssPath)
+struct ResolvedCss {
+    QString css;
+    QMarginsF margins = QMarginsF(12, 12, 12, 12);
+};
+
+ResolvedCss cssForFileCore(const QString &sourcePath, const QString &selectedCssPath)
 {
     QString userCss;
     if (!selectedCssPath.isEmpty()) {
@@ -595,9 +600,21 @@ QString cssForFileCore(const QString &sourcePath, const QString &selectedCssPath
             userCss = QString::fromUtf8(cssFile.readAll());
     }
     if (userCss.startsWith(QChar(0xFEFF))) userCss.remove(0, 1);
-    QString css = PdfDocument::defaultCss();
-    if (!userCss.trimmed().isEmpty()) css += QLatin1Char('\n') + userCss;
-    return css;
+    if (userCss.trimmed().isEmpty()) {
+        ResolvedCss result;
+        result.css = PdfDocument::defaultCss();
+        return result;
+    }
+    // 磁盘上的 CSS（用户所选、同目录或自带模板）作为主题来源：
+    // 先用中性结构样式保证代码块 / 引用块 / 表格等能正常显示，
+    // 再叠加适配 Qt 富文本后的自定义 CSS，避免默认蓝色主题残留导致
+    // “换了 CSS 但 PDF 看起来没变化”。
+    ResolvedCss result;
+    const QString adapted = PdfDocument::adaptCustomCss(userCss, &result.margins);
+    result.css = PdfDocument::structuralCss();
+    if (!adapted.trimmed().isEmpty())
+        result.css += QLatin1Char('\n') + adapted;
+    return result;
 }
 
 // 单个文件转换（纯函数，可在后台线程执行）；返回写入日志的文案
@@ -613,7 +630,9 @@ QString convertFileCore(const QString &rawPath, const QString &selectedCssPath, 
         return pdfTr("✗ %1：已是 PDF，无需转换").arg(info.fileName());
 
     const QString outPath = uniquePdfPath(sourcePath);
-    const QString css = cssForFileCore(sourcePath, selectedCssPath);
+    const ResolvedCss resolvedCss = cssForFileCore(sourcePath, selectedCssPath);
+    const QString css = resolvedCss.css;
+    const QMarginsF pdfMargins = resolvedCss.margins;
     QString error;
     bool ok = false;
 
@@ -643,7 +662,7 @@ QString convertFileCore(const QString &rawPath, const QString &selectedCssPath, 
             QByteArray xml;
             if (extractDocxDocumentXml(convertSource, &xml)) {
                 error.clear();
-                ok = PdfDocument::writeTextPdf(outPath, docxXmlToHtml(xml), css, &error);
+                ok = PdfDocument::writeTextPdf(outPath, docxXmlToHtml(xml), css, &error, pdfMargins);
                 if (!ok && error.isEmpty()) error = pdfTr("生成 PDF 失败");
             } else {
                 error = pdfTr("无法读取 DOCX 文档内容");
@@ -658,18 +677,18 @@ QString convertFileCore(const QString &rawPath, const QString &selectedCssPath, 
         if (!readTextFile(sourcePath, &html))
             error = pdfTr("无法读取文本内容");
         else
-            ok = PdfDocument::writeTextPdf(outPath, html, css, &error);
+            ok = PdfDocument::writeTextPdf(outPath, html, css, &error, pdfMargins);
     } else if (suffix == QLatin1String("md") || suffix == QLatin1String("markdown")) {
         QString markdown;
         if (!readTextFile(sourcePath, &markdown))
             error = pdfTr("无法读取文本内容");
         else
-            ok = PdfDocument::writeTextPdf(outPath, PdfDocument::markdownToHtml(markdown), css, &error);
+            ok = PdfDocument::writeTextPdf(outPath, PdfDocument::markdownToHtml(markdown), css, &error, pdfMargins);
     } else {
         QString text;
         if (!readTextFile(sourcePath, &text))
             return pdfTr("✗ %1：无法转换（不支持的文件类型）").arg(info.fileName());
-        ok = PdfDocument::writeTextPdf(outPath, PdfDocument::plainTextToHtml(text), css, &error);
+        ok = PdfDocument::writeTextPdf(outPath, PdfDocument::plainTextToHtml(text), css, &error, pdfMargins);
     }
 
     if (!ok) {
