@@ -592,14 +592,6 @@ ResolvedCss cssForFileCore(const QString &sourcePath, const QString &selectedCss
         if (cssFile.open(QIODevice::ReadOnly))
             userCss = QString::fromUtf8(cssFile.readAll());
     }
-    if (userCss.trimmed().isEmpty()) {
-        // 再使用随程序打包的 documents/pdf.css 模板
-        const QString bundled = QCoreApplication::applicationDirPath()
-            + QStringLiteral("/documents/pdf.css");
-        QFile cssFile(bundled);
-        if (cssFile.open(QIODevice::ReadOnly))
-            userCss = QString::fromUtf8(cssFile.readAll());
-    }
     if (userCss.startsWith(QChar(0xFEFF))) userCss.remove(0, 1);
     if (userCss.trimmed().isEmpty()) {
         ResolvedCss result;

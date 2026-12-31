@@ -110,7 +110,7 @@ English | [简体中文](README.md)
   - The Launch menu group contains position, show delay, hide delay, icon size and a one-click Remove all shortcuts action
   - Recording page: fps, quality, mouse cursor, system audio, microphone device, Delay (0–10 s, default 3 s), Replay switch and save folder
   - Translation page: recognition language, translation provider and Translation result (Result window / Overlay on image)
-  - File conversion page: CSS style uses a two-row secondary layout with a top-left usage hint (Choose CSS / Reset); when unset and documents/pdf.css exists in the app folder its default path is shown, otherwise Not selected; configures layout when converting text / HTML / Markdown to PDF
+  - File conversion page: CSS style uses a two-row secondary layout with a top-left usage hint (Choose CSS / Open in Folder); CSS is unset by default (path shows Not selected) and the built-in Typora style is used when empty; Open in Folder opens the current CSS file's folder (or the application folder when unset); configures layout when converting text / HTML / Markdown to PDF
   - Shortcuts page: lists all shortcuts, and the rope / region capture / recording / color picker / GIF recording hotkeys can be edited or cleared; built-in screenshot-tool and viewer shortcuts are read-only
   - About page: auto check for updates switch, current version with Check for updates, and the project link
 
@@ -169,10 +169,11 @@ English | [简体中文](README.md)
 - **Convert to PDF**
   - The Quick menu and tray Tools → Convert to PDF open a window containing only the drop zone, log and bottom completion count (the tray entry only opens the window and does not accept drops), with content margins matching the Image basket / Recording roll; clicking the drop zone picks files with the app folder as the default directory and no file-type restriction
   - Drop files onto the window or directly onto the Quick menu entry to create a same-name PDF beside the source file; duplicate names get a numeric suffix, conversion runs on a background thread, and dropping onto the Quick menu neither opens the window nor raises a notification
-  - Supports images, plain text / logs / code, HTML and Markdown; Markdown supports multi-level nested lists, nested blockquotes, definition lists, aligned tables with automatic column widths, task lists, footnotes renumbered and collected at the end, reference / auto links, image alt placeholders, strikethrough, escapes and hard / soft line breaks, with common formulas converted to readable math; code blocks show a language label with C/C++ / Python / Shell / JSON syntax highlighting, and code blocks that fit on one page move together with their heading to avoid splitting
-  - PDF uses A4, 12 mm margins and 96 DPI with Page / Total at bottom right; Markdown / HTML / plain text and the built-in DOCX fallback generate PDF outline bookmarks from heading levels and write document title and creator metadata
+  - Supports images, plain text / logs / code, HTML and Markdown; Markdown supports multi-level nested lists, nested blockquotes, definition lists, aligned tables with automatic column widths, task lists, footnotes renumbered and collected at the end, reference / auto links, image alt placeholders, strikethrough, escapes and hard / soft line breaks, with common formulas converted to readable math; code blocks support C/C++ / Python / Shell / JSON syntax highlighting; under the built-in default style there is no language bar and long blocks split naturally, while custom CSS keeps the language label and moves code blocks that fit on one page together with their heading
+  - When no CSS is specified the built-in Typora (GitHub theme) style is used: Open Sans + Microsoft YaHei body, Lucida Console code, light gray h1/h2 bottom rules, unbordered quote bars, light-gray table headers and zebra rows, bullet-less task checkboxes, gray superscript footnote markers and small gray footnotes with ↩; table columns size to content, failed images show no placeholder, and definition lists render as plain paragraphs like Typora; internal Markdown links `[title](#anchor)` in the table of contents and body text jump to the matching heading
+  - PDF uses A4 and 96 DPI; the built-in default style uses Typora page margins (about 18.4 mm left/right, 6 mm top, 10 mm bottom) and no page numbers; custom CSS defaults to 12 mm margins (overridable by `@page margin`) with Page / Total at bottom right; Markdown / HTML / plain text and the built-in DOCX fallback generate PDF outline bookmarks from heading levels and write document title and creator metadata
   - Office documents try LibreOffice headless first and Microsoft Office COM next: Word export includes heading outline bookmarks, document properties, structure tags and bitmap fallback for missing fonts; DOCX preprocessing removes unrecognized `\*` format switches and locks valid cached REF / NOTEREF / PAGEREF fields to preserve WPS cross-reference superscripts; when neither is available, a built-in parser fallback is used; unconvertible files write a failure reason to the log
-  - CSS style is configured under Settings → File conversion: when unset, the settings page shows the default path to documents/pdf.css in the app folder if present, otherwise Not selected, and Reset reloads it and warns when missing; conversion reads the chosen CSS → pdf.css beside the source file → documents/pdf.css in the app folder → the built-in default style in order; the installer bundles the redesigned documents/pdf.css template (blue-and-white palette: heading bands, blue / amber quote bars, deep-blue table headers with zebra rows, code boxes with a language bar, math boxes and a footnote area) and the built-in default style is updated to match
+  - CSS style is configured under Settings → File conversion: CSS is unset by default (shown as Not selected) and the built-in Typora style is used, with Choose CSS / Open in Folder actions (opens the current CSS file folder, or the application folder when unset); conversion reads the chosen CSS → pdf.css beside the source file → the built-in Typora default style in order; the app no longer ships documents/pdf.css and packaging and the installer no longer distribute a documents folder
 
 - **Built-in recording**
   - Default `Ctrl + Alt + R`, customizable in Settings; press again while recording to stop
@@ -247,7 +248,7 @@ LumoDock/
 │   ├── texttools.h/.cpp  OCR and translation result window (original / translation side by side, retry on failure)
 │   ├── livetranslate.h/.cpp Live Translate window (source / target language, translate while typing, copy result)
 │   ├── pdfconvert.h/.cpp Convert to PDF window and background conversion thread (images, text, HTML, Markdown, Office / DOCX)
-│   ├── pdfdocument.h/.cpp PDF document rendering (Markdown / HTML / plain text → HTML → PDF, bookmarks, metadata, pagination optimization and built-in default style)
+│   ├── pdfdocument.h/.cpp PDF document rendering (Markdown / HTML / plain text → HTML → PDF, bookmarks, metadata, pagination optimization, clickable TOC links and built-in Typora-style default style)
 │   ├── settings.h/.cpp   Settings: Features / Recording / Translation / File conversion / Shortcuts / Appearance / Data / Other / About
 │   │                     as nine independent pages (left navigation, separate scrolling per page; Features page grouped into cards)
 │   ├── screenshot.h/.cpp Multi-monitor capture and annotations: window detection, custom selection, selection adjustment,
@@ -272,7 +273,6 @@ LumoDock/
 │   ├── promo-collage.png Promo image: collage
 │   ├── promo-record.png  Promo image: screen recording, GIF recording and recording roll
 │   └── promo-settings.png Promo image: settings and rope styles
-├── documents/            Bundled document templates (pdf.css; copied to the distribution folder and included in the installer)
 ├── update-log/           Release notes per version (v1.0.0 – v2.0.1, Chinese and English)
 ├── build.bat             Release build script (lrelease + qmake + mingw32-make)
 ├── installer.bat         One-click packaging with installer (runs package.ps1 -Installer)
@@ -360,7 +360,7 @@ make          # MinGW: mingw32-make; MSVC: nmake / jom
 - Recording folder：default `data/Recordings/` (changeable under Settings → Recording)
 - Launch menu shortcuts：`data/LaunchShortcuts/` next to the program (added or removed in the app by dragging / picking)
 - UI translation：`translations/LumoDock_en.qm` and `translations/qtbase_zh_CN.qm` next to the program
-- PDF layout template：`documents/pdf.css` next to the program (copied to the distribution folder and included in the installer)
+- PDF layout style: CSS is unset by default and uses the built-in Typora style; choose a custom CSS under Settings → File conversion or place `pdf.css` beside the file to convert so it applies automatically
 - Error log：`data/error.log` (hotkey registration failures, update errors, etc.)
 
 **Release, website & update**
@@ -383,12 +383,12 @@ make          # MinGW: mingw32-make; MSVC: nmake / jom
 - **Collage**: open from tray "Tools → Collage" or the quick menu; import images, choose a layout, drag images in the preview to adjust their position, zoom with the wheel, copy to the clipboard or save as PNG.
 - **Color picker and color history**: default `Ctrl + Alt + 1`, also available from the quick menu or tray "Tools → Color picker"; the result card copies HEX / RGB, and the Color history panel shows three-column cards with search, favorites and deletion.
 - **Live Translate**: open from the Quick menu or tray "Tools → Live Translate"; a small input box on top and a large result box directly below with only a small gap; the bottom bar switches source (Auto Detect / Chinese / English) and target (Chinese / English) on the left, translation runs automatically after typing pauses, and the Copy button appears on the right of the bottom bar after a successful translation.
-- **Convert to PDF**: click the Quick menu's Convert to PDF entry or tray "Tools → Convert to PDF" (opens the window only) to open a window, then click the drop zone or drop files into it; files can also be dropped directly onto the Quick menu entry for background conversion, producing a same-name PDF beside the source file; CSS style is chosen or reset under Settings → File conversion, where the settings page shows documents/pdf.css in the app folder as the default when unset.
+- **Convert to PDF**: click the Quick menu's Convert to PDF entry or tray "Tools → Convert to PDF" (opens the window only) to open a window, then click the drop zone or drop files into it; files can also be dropped directly onto the Quick menu entry for background conversion, producing a same-name PDF beside the source file; CSS style is unset by default and uses the built-in Typora-style layout, and can be chosen or opened in its folder under Settings → File conversion.
 - **Quick menu and Launch menu**: slide out when the pointer reaches the left / right screen edge; configure the Quick menu's visible items, position and delays under Settings → Features → Quick menu; configure the Launch menu's position, show / hide delays, icon size and Remove all shortcuts under Settings → Features → Launch menu; use the bottom + button to pick or drop shortcuts, right-click to remove and press-and-hold to reorder.
 - **Settings / theme / language**: click the tray icon, or use tray "Settings…" or the gear button on the rope to open nine independent pages (Features / Recording / Translation / File conversion / Shortcuts / Appearance / Data / Other / About):
   - Appearance: light/dark theme (follow system / light / dark), accent color, rope style, card size / rope opacity
   - Features: General (launch at login, UI language, text rendering, after clearing search, Usage mode), rope, quick menu, launch menu, clipboard, auto cleanup and the image / text / recording / color-history limits
-  - Recording, Translation and File conversion: recording options (including Delay and Replay switch), recognition language, translation provider / Translation result, and the PDF CSS style (two-row secondary layout with a usage hint; defaults to documents/pdf.css in the app folder, Reset reloads it and warns when missing)
+  - Recording, Translation and File conversion: recording options (including Delay and Replay switch), recognition language, translation provider / Translation result, and the PDF CSS style (two-row secondary layout with a usage hint; unset by default with the built-in Typora style, supporting Choose CSS and Open in Folder)
   - Shortcuts: the rope / region capture / recording / color picker / GIF recording hotkeys can be edited or cleared
   - Other: restore default settings
 - **Data management**: Storage scan, async backup/import, data-folder access, clear unrelated images/videos, clear image basket / text notes / recording roll / color history; restore defaults under Other.

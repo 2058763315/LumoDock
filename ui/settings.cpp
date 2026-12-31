@@ -3007,12 +3007,6 @@ void SettingsDialog::updateTranslateFieldsEnabled()
     if (translateDeeplBox_) translateDeeplBox_->setVisible(!baidu);
 }
 
-static QString bundledPdfCssPath()
-{
-    return QDir::toNativeSeparators(
-        QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("documents/pdf.css")));
-}
-
 void SettingsDialog::buildFileConvert(QVBoxLayout *root)
 {
     root->addWidget(makeSectionTitle(tr("文件转换"), this));
@@ -3048,7 +3042,7 @@ void SettingsDialog::buildFileConvert(QVBoxLayout *root)
         });
     }
 
-    // 第二行：二级设置（与录屏「保存位置」路径一致，往里收），显示当前 CSS 路径或「未选择」，右侧「重置」
+    // 第二行：二级设置（与录屏「保存位置」路径一致，往里收），显示当前 CSS 路径或「未选择」，右侧「在文件夹中打开」
     {
         auto *detailBox = new QWidget(this);
         auto *detailLayout = new QHBoxLayout(detailBox);
@@ -3061,33 +3055,27 @@ void SettingsDialog::buildFileConvert(QVBoxLayout *root)
         convertCssLabel_->installEventFilter(this);
         detailLayout->addWidget(convertCssLabel_, 1);
 
-        auto *resetBtn = new SettingsButton(tr("重置"), this);
-        resetBtn->setCursor(Qt::PointingHandCursor);
-        detailLayout->addWidget(resetBtn);
+        auto *openFolderBtn = new SettingsButton(tr("在文件夹中打开"), this);
+        openFolderBtn->setCursor(Qt::PointingHandCursor);
+        detailLayout->addWidget(openFolderBtn);
         card->addWidget(detailBox);
 
-        connect(resetBtn, &QPushButton::clicked, this, [this]{
-            const QString def = bundledPdfCssPath();
-            if (QFileInfo::exists(def)) {
-                store_->state.pdfCssPath = def;
-                store_->save();
-                updateConvertCssDisplay();
-                return;
+        connect(openFolderBtn, &QPushButton::clicked, this, [this]{
+            QString folder;
+            const QString cssPath = store_ ? store_->state.pdfCssPath : QString();
+            if (!cssPath.isEmpty()) {
+                const QFileInfo info(cssPath);
+                if (info.exists()) folder = info.isDir() ? info.absoluteFilePath() : info.absolutePath();
             }
-            QMessageBox::information(
-                this, tr("未找到默认 CSS 样式"),
-                tr("程序目录的 documents 文件夹中未找到 pdf.css，请检查安装文件是否完整，或手动选择 CSS 样式。"));
-            if (!store_->state.pdfCssPath.isEmpty()) {
-                store_->state.pdfCssPath.clear();
-                store_->save();
-            }
-            updateConvertCssDisplay();
+            if (folder.isEmpty()) folder = QCoreApplication::applicationDirPath();
+            QDir().mkpath(folder);
+            QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
         });
     }
 
     // CSS 样式说明：与录屏 / 翻译底部说明一致，放在卡片内左顶格（一级设置左侧对齐）
     auto *cssHint = new QLabel(
-        tr("CSS 样式用于配置转 PDF 时文本、HTML 与 Markdown 的排版格式（字体、字号、颜色、标题与代码块等，Qt 富文本 CSS 子集）。默认的 documents/pdf.css 是一个空文件，留空时使用内置 Typora 风格排版；您可以直接在该文件中自行添加 CSS 规则，或点击「选择CSS」指定其他样式文件，也可在原文件同目录放置 pdf.css。"),
+        tr("CSS 样式用于配置转 PDF 时文本、HTML 与 Markdown 的排版格式（字体、字号、颜色、标题与代码块等，Qt 富文本 CSS 子集）。默认未指定 CSS 样式，此时使用内置 Typora 风格排版；可点击「选择CSS」指定自定义样式文件，也可在原文件同目录放置 pdf.css。点击「在文件夹中打开」可打开当前 CSS 文件所在文件夹（未指定时为程序所在目录）。"),
         this);
     cssHint->setWordWrap(true);
     cssHint->setStyleSheet(muted);
@@ -3099,12 +3087,7 @@ void SettingsDialog::buildFileConvert(QVBoxLayout *root)
 void SettingsDialog::updateConvertCssDisplay()
 {
     if (!convertCssLabel_) return;
-    QString path = store_ ? store_->state.pdfCssPath : QString();
-    if (path.isEmpty()) {
-        // 未选择时读取程序目录下的默认模板 documents/pdf.css
-        const QString def = bundledPdfCssPath();
-        if (QFileInfo::exists(def)) path = def;
-    }
+    const QString path = store_ ? store_->state.pdfCssPath : QString();
     convertCssPathFull_ = path.isEmpty() ? tr("未选择") : QDir::toNativeSeparators(path);
     refreshConvertCssLabel();
 }
