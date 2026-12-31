@@ -352,6 +352,8 @@ LaunchDock::LaunchDock(StateStore *store, QWidget *parent)
         } else {
             sliding_ = false;
             slideSnapshot_ = QPixmap();
+            slideOffset_ = 0.0;
+            if (content_) content_->move(0, 0);
             hide();
             scheduleSnapshotRefresh();
         }
@@ -431,7 +433,8 @@ void LaunchDock::setSlideOffset(qreal offset)
 QPixmap LaunchDock::captureSnapshot()
 {
     if (snapshotCacheValid_ && !snapshotCache_.isNull()
-        && qFuzzyCompare(snapshotCache_.devicePixelRatio(), devicePixelRatioF()))
+        && qFuzzyCompare(snapshotCache_.devicePixelRatio(), devicePixelRatioF())
+        && snapshotCache_.size() == size() * devicePixelRatioF())
         return snapshotCache_;
     QPixmap pm = renderSnapshot();
     snapshotCache_ = pm;
@@ -442,6 +445,9 @@ QPixmap LaunchDock::captureSnapshot()
 QPixmap LaunchDock::renderSnapshot()
 {
     // 动画期间按钮不再参与逐帧绘制：开始前把完整外观渲染成一张带透明通道的静态图
+    // 渲染前确保处于静止位置，避免残留的滑动偏移把底板画到窗口外或产生错位重影
+    sliding_ = false;
+    slideOffset_ = 0.0;
     if (content_) {
         content_->show();
         content_->move(0, 0);
@@ -496,7 +502,11 @@ void LaunchDock::loadNextIconBatch()
         btn->setIcon(icon);
         changed = true;
     }
-    if (changed) invalidateSnapshot();
+    if (changed) {
+        invalidateSnapshot();
+        // 图标分批替换时同步重绘父窗口，避免透明窗口上只重画子控件导致背景不同步
+        if (shown_ && !sliding_) update();
+    }
     if (iconQueuePos_ < iconQueue_.size()) {
         iconLoadTimer_->start(1);
     } else {
@@ -513,6 +523,8 @@ void LaunchDock::finishSlide()
         content_->move(0, 0);
         content_->show();
     }
+    // 同步完成底板与按钮绘制，避免半透明窗口上子控件先于底板单独刷新
+    repaint();
     update();
 }
 
@@ -725,6 +737,10 @@ void LaunchDock::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
+    // 透明窗口不做背景擦除：每帧显式清成透明，避免滑动动画中残留上一帧形成双重绘制与残影轮廓
+    p.setCompositionMode(QPainter::CompositionMode_Source);
+    p.fillRect(rect(), Qt::transparent);
+    p.setCompositionMode(QPainter::CompositionMode_SourceOver);
     const int off = qRound(slideOffset_);
     if (sliding_ && !slideSnapshot_.isNull()) {
         // 动画帧只贴静态快照：不重绘按钮、不触发样式表，拖入文件时也能保持流畅
@@ -1081,7 +1097,10 @@ void LaunchDock::hideDock()
     if (slideSnapshot_.isNull()) {
         sliding_ = false;
         slideOffset_ = 0.0;
-        if (content_) content_->show();
+        if (content_) {
+            content_->move(0, 0);
+            content_->show();
+        }
         slideSnapshot_ = captureSnapshot();
         if (content_) content_->hide();
         sliding_ = true;

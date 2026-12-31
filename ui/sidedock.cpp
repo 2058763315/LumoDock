@@ -492,6 +492,7 @@ SideDock::SideDock(StateStore *store, QWidget *parent)
     timer_->start();
 }
 
+
 void SideDock::setHoldOpen(bool hold)
 {
     holdOpen_ = hold;

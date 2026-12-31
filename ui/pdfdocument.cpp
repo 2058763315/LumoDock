@@ -10,6 +10,7 @@
 #include <QHash>
 #include <QColor>
 #include <QFont>
+#include <QFontMetricsF>
 #include <QPageLayout>
 #include <QPageSize>
 #include <QPainter>
@@ -21,6 +22,7 @@
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextFragment>
+#include <QTextList>
 #include <QTextTable>
 #include <QVector>
 
@@ -100,6 +102,7 @@ struct MarkdownContext {
     QHash<QString, QString> footnoteDefs;   // [^id]: text
     QHash<QString, int> footnoteNumbers;    // id -> 1-based number
     QStringList footnoteOrder;              // 引用顺序
+    bool typoraStyle = false;               // 内置 Typora 风格（无 CSS 回退）
 };
 
 bool isFenceLine(const QString &line, QChar *fenceChar = nullptr, int *fenceLen = nullptr,
@@ -1176,11 +1179,16 @@ QString renderInline(const QString &text, MarkdownContext &ctx, bool inLink)
                     }
                 }
                 if (ok) {
-                    QString caption = renderInline(alt.content, ctx, true).trimmed();
-                    if (caption.isEmpty()) caption = QFileInfo(url).fileName();
-                    if (caption.isEmpty()) caption = QStringLiteral("image");
-                    out += QStringLiteral("<span class=\"img-alt\">▣ ")
-                        + caption + QStringLiteral("</span>");
+                    if (ctx.typoraStyle) {
+                        // Typora 导出时远程图片加载失败不显示占位文本
+                        out += QStringLiteral("<br/>");
+                    } else {
+                        QString caption = renderInline(alt.content, ctx, true).trimmed();
+                        if (caption.isEmpty()) caption = QFileInfo(url).fileName();
+                        if (caption.isEmpty()) caption = QStringLiteral("image");
+                        out += QStringLiteral("<span class=\"img-alt\">▣ ")
+                            + caption + QStringLiteral("</span>");
+                    }
                     i = end;
                     continue;
                 }
@@ -1199,8 +1207,13 @@ QString renderInline(const QString &text, MarkdownContext &ctx, bool inLink)
                         ctx.footnoteOrder.append(id);
                     }
                     const int num = ctx.footnoteNumbers.value(id);
-                    out += QStringLiteral("<sup class=\"fnref\">[")
-                        + QString::number(num) + QStringLiteral("]</sup>");
+                    if (ctx.typoraStyle) {
+                        out += QStringLiteral("<sup class=\"fnref\">")
+                            + QString::number(num) + QStringLiteral("</sup>&#160;&#160;&#160;");
+                    } else {
+                        out += QStringLiteral("<sup class=\"fnref\">[")
+                            + QString::number(num) + QStringLiteral("]</sup>");
+                    }
                     i = close + 1;
                     continue;
                 }
@@ -1410,15 +1423,34 @@ QString alignAttr(int align)
     return QStringLiteral("left");
 }
 
-int displayWidth(const QString &s)
+// 估算表格单元格单行内容宽度（px，13px Open Sans / 微软雅黑），
+// 用于按 Typora（Chromium 自动表格布局）比例分配列宽
+double cellContentWidthPx(const QString &s)
 {
-    int w = 0;
     QString plain = s;
     plain.remove(QRegularExpression(QStringLiteral("<[^>]+>")));
+    plain.remove(QStringLiteral("**"));
+    plain.remove(QStringLiteral("__"));
+    plain.remove(QStringLiteral("~~"));
+    plain.remove(QLatin1Char('*'));
+    plain.remove(QLatin1Char('`'));
+    plain.replace(QRegularExpression(QStringLiteral("\\\\(.)")), QStringLiteral("\\1"));
+    static QFont asciiFont = [] {
+        QFont f(QStringLiteral("Open Sans"));
+        f.setPixelSize(13);
+        return f;
+    }();
+    static QFont cjkFont = [] {
+        QFont f(QStringLiteral("Microsoft YaHei"));
+        f.setPixelSize(13);
+        return f;
+    }();
+    const QFontMetricsF asciiMetrics(asciiFont);
+    const QFontMetricsF cjkMetrics(cjkFont);
+    double w = 0.0;
     for (const QChar c : plain) {
-        const ushort u = c.unicode();
-        if (u >= 0x2E80) w += 2;
-        else ++w;
+        w += (c.unicode() >= 0x2E80) ? cjkMetrics.horizontalAdvance(c)
+                                     : asciiMetrics.horizontalAdvance(c);
     }
     return w;
 }
@@ -1435,6 +1467,36 @@ struct ListGroup {
 
 QString renderListGroup(const ListGroup &group, MarkdownContext &ctx)
 {
+    // Typora 风格：纯任务清单不显示项目符号，复选框位于文字左侧（30px 缩进）
+    if (ctx.typoraStyle && !group.ordered && !group.items.isEmpty()) {
+        bool allTask = true;
+        for (const ListGroup::Item &item : group.items) {
+            bool checked = false;
+            QString rest;
+            const QString text = joinParagraphLines(item.text.split(QLatin1Char('\n')));
+            if (!isTaskPrefix(text, &checked, &rest)) {
+                allTask = false;
+                break;
+            }
+        }
+        if (allTask) {
+            QString table = QStringLiteral(
+                "<table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" class=\"tasklist\">");
+            for (const ListGroup::Item &item : group.items) {
+                bool checked = false;
+                QString rest;
+                const QString text = joinParagraphLines(item.text.split(QLatin1Char('\n')));
+                isTaskPrefix(text, &checked, &rest);
+                table += QStringLiteral("<tr><td width=\"30\" class=\"taskmark")
+                    + (checked ? QString() : QStringLiteral(" task-todo"))
+                    + QStringLiteral("\">") + (checked ? QStringLiteral("☑") : QStringLiteral("☐"))
+                    + QStringLiteral("</td><td class=\"tasktext\">")
+                    + renderInline(rest, ctx) + QStringLiteral("</td></tr>");
+            }
+            table += QStringLiteral("</table>");
+            return table;
+        }
+    }
     const QString tag = group.ordered ? QStringLiteral("ol") : QStringLiteral("ul");
     QString html = QStringLiteral("<") + tag;
     if (group.ordered && group.start != 1)
@@ -1562,7 +1624,7 @@ QString renderBlocks(const QStringList &lines, MarkdownContext &ctx, int quoteDe
             }
             QString code = codeLines.join(QLatin1Char('\n'));
             QString box = QStringLiteral("<table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" class=\"codebox\">");
-            if (!lang.trimmed().isEmpty()) {
+            if (!ctx.typoraStyle && !lang.trimmed().isEmpty()) {
                 box += QStringLiteral("<tr><td class=\"codehead\">")
                     + escapeHtmlText(lang.trimmed().toUpper()) + QStringLiteral("</td></tr>");
             }
@@ -1689,18 +1751,19 @@ QString renderBlocks(const QStringList &lines, MarkdownContext &ctx, int quoteDe
                 }
                 i = j;
                 if (cols > 0) {
-                    QVector<int> widths(cols, 4);
+                    QVector<double> widths(cols, 0.0);
                     auto updateWidths = [&](const QStringList &cells) {
                         for (int c = 0; c < qMin(cols, cells.size()); ++c)
-                            widths[c] = qMax(widths[c], displayWidth(cells.at(c)));
+                            widths[c] = qMax(widths[c], cellContentWidthPx(cells.at(c)));
                     };
                     updateWidths(headers);
                     for (const QStringList &r : rows) updateWidths(r);
-                    // 计入左右单元格内边距，避免短列（如编号、版本号）被挤到逐字折行
+                    // 列宽 = 内容宽度 + 左右单元格内边距（13px × 2），
+                    // 与 Typora / Chromium 自动表格布局的比例一致
                     QVector<double> weights(cols, 1.0);
                     double totalW = 0.0;
                     for (int c = 0; c < cols; ++c) {
-                        weights[c] = qMax(4, widths[c]) + 7.0;
+                        weights[c] = qMax(1.0, widths[c]) + 26.0;
                         totalW += weights[c];
                     }
                     if (totalW <= 0.0) totalW = 1.0;
@@ -1814,6 +1877,25 @@ QString renderBlocks(const QStringList &lines, MarkdownContext &ctx, int quoteDe
         if (i + 1 < n && !isBlank(line)
             && lines.at(i + 1).trimmed().startsWith(QStringLiteral(": "))
             && !isQuoteLine(line) && !isHorizontalRule(line)) {
+            if (ctx.typoraStyle) {
+                // Typora 不识别定义列表语法：按普通段落输出，保留 ": " 前缀
+                int j = i;
+                while (j < n) {
+                    if (isBlank(lines.at(j))) break;
+                    const QString term = lines.at(j).trimmed();
+                    if (j + 1 >= n || !lines.at(j + 1).trimmed().startsWith(QStringLiteral(": ")))
+                        break;
+                    ++j;
+                    QString para = renderInline(term, ctx);
+                    while (j < n && lines.at(j).trimmed().startsWith(QStringLiteral(": "))) {
+                        para += QStringLiteral("<br/>") + renderInline(lines.at(j).trimmed(), ctx);
+                        ++j;
+                    }
+                    html += QStringLiteral("<p>") + para + QStringLiteral("</p>");
+                }
+                i = j;
+                continue;
+            }
             QString table = QStringLiteral("<table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" class=\"deflist\">");
             int j = i;
             while (j < n) {
@@ -1863,65 +1945,32 @@ namespace PdfDocument {
 
 QString defaultCss()
 {
+    // 无外部 CSS 时的内置样式：按 Typora GitHub 主题导出效果反推（字体 / 字号 /
+    // 行距 / 间距 / 配色 / 边框），Qt 富文本可支持的声明子集。
     return QStringLiteral(
-        "body{font-family:'Microsoft YaHei UI','Microsoft YaHei','Segoe UI';font-size:15px;color:#1f2937;line-height:1.6;}"
-        "h1{font-size:27px;font-weight:700;color:#ffffff;background-color:#0e6fa6;margin-top:4px;margin-bottom:14px;padding:12px 16px;line-height:1.25;}"
-        "h2{font-size:20px;font-weight:700;color:#0b5c8a;background-color:#eef7fd;margin-top:16px;margin-bottom:8px;padding:6px 10px;line-height:1.3;}"
-        "h3{font-size:17px;font-weight:700;color:#0f2a43;margin-top:12px;margin-bottom:5px;line-height:1.35;}"
-        "h4{font-size:15px;font-weight:700;color:#0e6fa6;margin-top:10px;margin-bottom:4px;line-height:1.35;}"
-        "h5{font-size:14px;font-weight:700;color:#334155;margin-top:8px;margin-bottom:3px;line-height:1.35;}"
-        "h6{font-size:13px;font-weight:700;color:#64748b;margin-top:8px;margin-bottom:3px;line-height:1.35;}"
-        "p{margin-top:3px;margin-bottom:7px;line-height:1.65;}"
-        "a{color:#0b66b8;text-decoration:underline;}"
-        "b,strong{font-weight:700;}i,em{font-style:italic;}"
-        ".strike{text-decoration:line-through;color:#7c8b99;}"
-        "code{font-family:'Consolas','Courier New';font-size:12px;color:#c0264c;background-color:#f3f5f8;}"
-        "pre{font-family:'Consolas','Courier New';font-size:12px;color:#1f2937;margin-top:0px;margin-bottom:0px;line-height:1.5;}"
-        ".codepre{font-family:'Consolas','Courier New';font-size:12px;color:#1f2937;line-height:1.5;}"
-        ".codebox{background-color:#f7f9fc;border:1px solid #d7e2ec;margin-top:6px;margin-bottom:10px;}"
-        ".codehead{background-color:#eaf4fb;color:#0b5c8a;font-family:'Consolas','Segoe UI';font-size:11px;font-weight:700;padding:4px 10px;border:none;}"
-        ".codecell{background-color:#f7f9fc;padding:8px 11px;border:none;}"
-        ".kw{color:#0b63a8;font-weight:700;}.str{color:#b45309;}.cm{color:#6b8a78;font-style:italic;}"
-        ".num{color:#8b5cf6;}.key{color:#0b63a8;}.var{color:#be3455;}"
-        "table{border-collapse:collapse;margin-top:6px;margin-bottom:10px;}"
-        "th{background-color:#0e6fa6;color:#ffffff;font-weight:700;padding:6px 9px;border:1px solid #0e6fa6;line-height:1.35;}"
-        "td{padding:6px 9px;border:1px solid #d7e2ec;color:#1f2937;line-height:1.5;}"
-        ".tbl tr.alt td{background-color:#f5f9fc;}"
-        ".quote{border:none;background-color:#ffffff;margin-top:5px;margin-bottom:8px;}"
-        ".qbar{background-color:#0e6fa6;padding:0px;border:none;}"
-        ".qbody{background-color:#f2f8fc;padding:8px 12px;border:none;color:#334155;}"
-        ".qbar2{background-color:#e0913a;padding:0px;border:none;}"
-        ".qbody2{background-color:#fff8ee;padding:8px 12px;border:none;color:#475569;}"
-        "blockquote{color:#475569;background-color:#f2f8fc;margin-left:12px;padding:8px 12px;}"
-        ".deflist{border:none;margin-top:5px;margin-bottom:9px;}"
-        ".defterm{width:22%;font-weight:700;color:#0f2a43;background-color:#f1f8fd;padding:5px 9px;border:1px solid #d7e2ec;}"
-        ".defdesc{color:#475569;padding:5px 9px;border:1px solid #d7e2ec;}"
-        ".mathbox{border:none;margin-top:6px;margin-bottom:10px;}"
-        ".mathcell{background-color:#f7f5ff;border:1px solid #e2dcf7;padding:10px 14px;color:#3f2d7a;font-family:'Cambria Math','Microsoft YaHei UI';font-size:15px;text-align:center;}"
-        ".math-inline{font-family:'Cambria Math','Microsoft YaHei UI';color:#5b3e96;}"
-        "sup{font-size:10px;}.fnref{color:#0e6fa6;font-weight:700;}"
-        "ul,ol{margin-top:4px;margin-bottom:8px;}li{margin-bottom:2px;line-height:1.55;}"
-        ".task-box{color:#0e6fa6;font-weight:700;}.task-todo{color:#94a3b8;}"
-        ".img-alt{color:#9a5b00;}"
-        "hr{color:#cbd7e3;background-color:#cbd7e3;margin-top:12px;margin-bottom:12px;}"
-        ".footnote-title{font-size:13px;font-weight:700;color:#0e6fa6;margin-top:6px;margin-bottom:4px;}"
-        ".footnotes{background-color:#f8fafc;padding:6px 10px;}"
-        ".footnote{font-size:12px;color:#64748b;margin-top:2px;margin-bottom:2px;}"
-        ".plain{font-family:'Microsoft YaHei UI','Microsoft YaHei';font-size:14px;color:#334155;}");
+        "body{font-family:'Open Sans','Microsoft YaHei';font-size:13px;line-height:21px;color:#333333;background-color:#ffffff;margin-top:0px;margin-right:0px;margin-bottom:0px;margin-left:0px;padding-top:21px;padding-right:0px;padding-bottom:0px;padding-left:0px;text-align:justify;}.h1{font-family:'Open Sans','Microsoft YaHei';font-size:29px;font-weight:700;line-height:37px;color:#333333;margin-top:0px;margin-bottom:13px;}.h2{font-family:'Open Sans','Microsoft YaHei';font-size:23px;font-weight:700;line-height:28px;color:#333333;margin-top:6px;margin-bottom:10px;}.h3{font-family:'Open Sans','Microsoft YaHei';font-size:20px;font-weight:700;line-height:27px;color:#333333;margin-top:13px;margin-bottom:13px;}.h4{font-family:'Open Sans','Microsoft YaHei';font-size:16px;font-weight:700;line-height:22px;color:#333333;margin-top:13px;margin-bottom:13px;}.h5{font-family:'Open Sans','Microsoft YaHei';font-size:13px;font-weight:700;line-height:18px;color:#333333;margin-top:13px;margin-bottom:13px;}.h6{font-family:'Open Sans','Microsoft YaHei';font-size:13px;font-weight:700;line-height:18px;color:#777777;margin-top:13px;margin-bottom:13px;}p{margin-top:0px;margin-bottom:10px;line-height:21px;}a{color:#4183c4;text-decoration:underline;}b{font-weight:700;}strong{font-weight:700;}i{font-style:italic;}em{font-style:italic;}.strike{text-decoration:line-through;color:#333333;}code{font-family:'Lucida Console';font-size:12px;color:#333333;background-color:#f3f4f4;}pre{font-family:'Lucida Console';font-size:12px;color:#333333;line-height:19px;margin-top:0px;margin-bottom:0px;}.codepre{font-family:'Lucida Console';font-size:12px;color:#333333;line-height:19px;margin-top:0px;margin-bottom:0px;}.codebox{background-color:#f8f8f8;margin-top:13px;margin-bottom:13px;}.codehead{background-color:#f8f8f8;color:#555555;font-family:'Open Sans','Microsoft YaHei';font-size:11px;padding:0px;border:none;}.codecell{background-color:#f8f8f8;border:1px solid #e7eaed;padding:10px 12px;}.kw{color:#770088;}.str{color:#aa1111;}.cm{color:#aa5500;}.num{color:#116644;}.key{color:#000000;}.var{color:#0000ff;}table{border-collapse:collapse;}.tbl{width:100%;margin-top:13px;margin-bottom:13px;font-size:13px;}th{background-color:#f8f8f8;color:#333333;font-weight:700;padding:6px 13px;border:1px solid #dfe2e5;text-align:left;line-height:21px;}.tcell{background-color:#ffffff;color:#333333;padding:6px 13px;border:1px solid #dfe2e5;text-align:left;line-height:21px;}.altcell{background-color:#f8f8f8;}.quote{border:none;background-color:#ffffff;margin-top:13px;margin-bottom:0px;}.qbar{background-color:#dfe2e5;padding:0px;border:none;}.qbody{background-color:#ffffff;padding:0px 15px;border:none;color:#777777;}.qbar2{background-color:#dfe2e5;padding:0px;border:none;}.qbody2{background-color:#ffffff;padding:0px 15px;border:none;color:#777777;}.deflist{border:none;margin-top:0px;margin-bottom:10px;}.defterm{font-weight:400;color:#333333;padding:0px;border:none;background-color:#ffffff;}.defdesc{color:#333333;padding:0px;border:none;}.mathbox{border:none;background-color:#ffffff;margin-top:13px;margin-bottom:13px;}.mathcell{background-color:#ffffff;border:none;padding:0px;color:#333333;font-family:'Cambria Math','Microsoft YaHei';font-size:15px;text-align:center;line-height:36px;}.math-inline{font-family:'Cambria Math','Microsoft YaHei';color:#333333;}sup{font-size:17px;}sub{font-size:17px;}.fnref{color:#555555;}ul{margin-top:0px;margin-bottom:0px;}ol{margin-top:0px;margin-bottom:0px;}li{margin-top:6px;margin-bottom:6px;line-height:21px;}.task-box{color:#4183c4;}.tasklist{margin-top:0px;margin-bottom:10px;}.taskmark{width:30px;font-family:'Segoe UI Symbol','Open Sans';font-size:14px;color:#0075ff;padding-left:13px;padding-right:0px;padding-top:3px;padding-bottom:3px;border:none;background-color:#ffffff;text-align:left;}.task-todo{color:#767676;}.tasktext{padding-left:0px;padding-right:0px;padding-top:3px;padding-bottom:3px;border:none;background-color:#ffffff;line-height:21px;font-size:13px;color:#333333;}.img-alt{color:#777777;}hr{color:#e7e7e7;background-color:#e7e7e7;margin-top:6px;margin-bottom:6px;}.footnotes{background-color:#ffffff;padding:0px;}.footnote{font-size:9px;line-height:16px;color:#888888;margin-top:6px;margin-bottom:6px;}.fn-num{color:#888888;}.fn-back{color:#4183c4;}.ty-top{font-size:1px;line-height:25px;margin-top:0px;margin-bottom:0px;padding:0px;}.plain{font-family:'Open Sans','Microsoft YaHei';font-size:13px;line-height:21px;color:#333333;}"
+        );
 }
 
-QString structuralCss()
+QString structuralCss(const QString &adaptedCss)
 {
     // 外部自定义 CSS 生效时的中性基础样式：只保证渲染器生成的特殊结构可见，
     // 主题颜色 / 字号 / 间距交给用户 CSS 覆盖。
-    return QStringLiteral(
-        "body{font-family:'Microsoft YaHei UI','Microsoft YaHei','Segoe UI';font-size:14px;color:#24292f;line-height:1.5;}"
+    const QString all = QStringLiteral(
+        "body{font-family:'Microsoft YaHei UI','Microsoft YaHei','Segoe UI';font-size:14px;color:#24292f;}"
+        ".h1{font-size:24px;font-weight:700;margin-top:0px;margin-bottom:10px;}"
+        ".h2{font-size:19px;font-weight:700;margin-top:18px;margin-bottom:8px;}"
+        ".h3{font-size:16px;font-weight:700;margin-top:14px;margin-bottom:6px;}"
+        ".h4{font-size:14px;font-weight:700;margin-top:12px;margin-bottom:5px;}"
+        ".h5{font-size:14px;font-weight:700;margin-top:10px;margin-bottom:4px;}"
+        ".h6{font-size:13px;font-weight:700;margin-top:10px;margin-bottom:4px;color:#57606a;}"
         "p{margin-top:3px;margin-bottom:7px;}"
         "a{color:#0969da;text-decoration:underline;}"
-        "b,strong{font-weight:700;}i,em{font-style:italic;}"
+        "b{font-weight:700;}strong{font-weight:700;}i{font-style:italic;}em{font-style:italic;}"
         ".strike{text-decoration:line-through;}"
         "code{font-family:'Consolas','Courier New';background-color:#f3f5f8;}"
-        "pre,.codepre{font-family:'Consolas','Courier New';font-size:12px;color:#24292f;margin-top:0px;margin-bottom:0px;line-height:1.5;}"
+        "pre{font-family:'Consolas','Courier New';color:#24292f;margin-top:0px;margin-bottom:0px;}"
+        ".codepre{font-family:'Consolas','Courier New';color:#24292f;margin-top:0px;margin-bottom:0px;}"
         ".codebox{background-color:#f6f8fa;border:none;margin-top:6px;margin-bottom:10px;}"
         ".codehead{background-color:#eef1f4;color:#57606a;font-family:'Consolas','Segoe UI';font-size:11px;font-weight:700;padding:4px 10px;border:none;}"
         ".codecell{background-color:#f6f8fa;padding:8px 11px;border:1px solid #d0d7de;}"
@@ -1942,32 +1991,72 @@ QString structuralCss()
         ".mathbox{margin-top:6px;margin-bottom:10px;}"
         ".mathcell{background-color:#f6f8fa;border:1px solid #d0d7de;padding:10px 14px;color:#24292f;font-family:'Cambria Math','Microsoft YaHei UI';font-size:15px;text-align:center;}"
         ".math-inline{font-family:'Cambria Math','Microsoft YaHei UI';}"
-        "sup{font-size:10px;}"
+        "sup{font-size:16px;}sub{font-size:16px;}"
         "hr{color:#d0d7de;background-color:#d0d7de;margin-top:12px;margin-bottom:12px;}"
         ".fnref{font-weight:700;}.task-box{font-weight:700;}.task-todo{color:#8c959f;}.img-alt{color:#9a5b00;}"
         ".footnote-title{font-size:13px;font-weight:700;margin-top:6px;margin-bottom:4px;}"
         ".footnotes{background-color:#f6f8fa;padding:6px 10px;}"
         ".footnote{font-size:12px;color:#57606a;margin-top:2px;margin-bottom:2px;}"
         ".plain{font-family:'Microsoft YaHei UI','Microsoft YaHei';font-size:14px;color:#24292f;}");
+    if (adaptedCss.trimmed().isEmpty()) return all;
+    // 自定义 CSS 已经定义了相同选择器时跳过兜底规则：Qt 富文本对同名规则
+    // 的覆盖并不完整（父元素内 span 可能沿用旧字号），交给用户样式独占更稳
+    QStringList kept;
+    int i = 0;
+    while (i < all.size()) {
+        const int brace = all.indexOf(QLatin1Char('{'), i);
+        const int end = brace >= 0 ? all.indexOf(QLatin1Char('}'), brace) : -1;
+        if (brace < 0 || end < 0) break;
+        const QString sel = all.mid(i, brace - i);
+        bool overridden = false;
+        int p = 0;
+        const QString needle = sel + QLatin1Char('{');
+        while ((p = adaptedCss.indexOf(needle, p)) >= 0) {
+            if (p == 0 || adaptedCss.at(p - 1) == QLatin1Char('\n')
+                || adaptedCss.at(p - 1) == QLatin1Char('}')) {
+                overridden = true;
+                break;
+            }
+            p += sel.size();
+        }
+        if (!overridden) kept.append(all.mid(i, end - i + 1));
+        i = end + 1;
+    }
+    return kept.join(QLatin1Char('\n'));
 }
 
-QString markdownToHtml(const QString &markdown)
+QString markdownToHtml(const QString &markdown, bool typoraStyle)
 {
     MarkdownContext ctx;
+    ctx.typoraStyle = typoraStyle;
     QStringList lines = prepareMarkdownLines(markdown, ctx);
     QString body = renderBlocks(lines, ctx, 0);
 
     if (!ctx.footnoteOrder.isEmpty()) {
-        QString notes = QStringLiteral("<hr/><p class=\"footnote-title\">脚注</p><div class=\"footnotes\">");
-        for (const QString &id : ctx.footnoteOrder) {
-            const int num = ctx.footnoteNumbers.value(id);
-            const QString text = ctx.footnoteDefs.value(id);
-            notes += QStringLiteral("<p class=\"footnote\"><sup class=\"fnref\">[")
-                + QString::number(num) + QStringLiteral("]</sup> ")
-                + renderInline(text, ctx) + QStringLiteral("</p>");
+        if (typoraStyle) {
+            QString notes = QStringLiteral("<hr/><div class=\"footnotes\">");
+            for (const QString &id : ctx.footnoteOrder) {
+                const int num = ctx.footnoteNumbers.value(id);
+                const QString text = ctx.footnoteDefs.value(id);
+                notes += QStringLiteral("<p class=\"footnote\"><span class=\"fn-num\">")
+                    + QString::number(num) + QStringLiteral(".</span> ")
+                    + renderInline(text, ctx)
+                    + QStringLiteral(" <span class=\"fn-back\">↩</span></p>");
+            }
+            notes += QStringLiteral("</div>");
+            body += notes;
+        } else {
+            QString notes = QStringLiteral("<hr/><p class=\"footnote-title\">脚注</p><div class=\"footnotes\">");
+            for (const QString &id : ctx.footnoteOrder) {
+                const int num = ctx.footnoteNumbers.value(id);
+                const QString text = ctx.footnoteDefs.value(id);
+                notes += QStringLiteral("<p class=\"footnote\"><sup class=\"fnref\">[")
+                    + QString::number(num) + QStringLiteral("]</sup> ")
+                    + renderInline(text, ctx) + QStringLiteral("</p>");
+            }
+            notes += QStringLiteral("</div>");
+            body += notes;
         }
-        notes += QStringLiteral("</div>");
-        body += notes;
     }
 
     return QStringLiteral("<html><body>") + body + QStringLiteral("</body></html>");
@@ -2386,16 +2475,26 @@ QString adaptCustomCss(const QString &rawCss, QMarginsF *pageMarginsMm)
         return val;
     };
 
-    auto fontSizeToPx = [](const QString &v) -> double {
-        static const QRegularExpression re(QStringLiteral("([0-9]*\\.?[0-9]+)\\s*(px|pt|em|rem|%)"),
+    auto parsePxValue = [](const QString &input, double basePx) -> double {
+        static const QRegularExpression re(QStringLiteral("^([0-9]*\\.?[0-9]+)\\s*(px|pt|em|rem|%)$"),
                                            QRegularExpression::CaseInsensitiveOption);
-        const QRegularExpressionMatch m = re.match(v.trimmed());
-        if (!m.hasMatch()) return 0.0;
+        const QRegularExpressionMatch m = re.match(input.trimmed());
+        if (!m.hasMatch()) return -1.0;
         const double n = m.captured(1).toDouble();
         const QString unit = m.captured(2).toLower();
         if (unit == QLatin1String("px")) return n;
         if (unit == QLatin1String("pt")) return n * 96.0 / 72.0;
-        return 0.0;
+        if (unit == QLatin1String("em") || unit == QLatin1String("rem")) return n * basePx;
+        return n * basePx / 100.0;
+    };
+
+    auto formatPx = [](double px) -> QString {
+        return QString::number(qMax(1, qRound(px))) + QStringLiteral("px");
+    };
+
+    auto fontSizeToPx = [&](const QString &v) -> double {
+        const double px = parsePxValue(v, 0.0);
+        return px > 0.0 ? px : 0.0;
     };
 
     // 以 body 字号作为 em / rem 换算基准（10.5pt ≈ 14px）
@@ -2460,13 +2559,49 @@ QString adaptCustomCss(const QString &rawCss, QMarginsF *pageMarginsMm)
 
     // 将单条声明解析、展开为 Qt 可用的属性列表
     auto normalizedDecls = [&](const RawRule &rule) {
+        // 先取本规则的字号，供无单位 line-height 换算为 Qt 可稳定处理的像素值
+        double ruleFontPx = baseFontPx;
+        for (const auto &d : rule.decls) {
+            if (d.first != QLatin1String("font-size")) continue;
+            bool ok = true;
+            const QString fv = resolveVars(d.second, &ok);
+            if (!ok) continue;
+            const double px = parsePxValue(convertUnits(fv.trimmed()), baseFontPx);
+            if (px > 1.0 && px < 400.0) ruleFontPx = px;
+        }
+
         QVector<QPair<QString, QString>> out;
         for (const auto &d : rule.decls) {
             const QString prop = d.first;
             bool ok = true;
             QString val = resolveVars(d.second, &ok);
             if (!ok || val.trimmed().isEmpty()) continue;
-            val = convertUnits(val.trimmed());
+            val = val.trimmed();
+            if (prop == QLatin1String("font-size")) {
+                // 统一转为 px，避免 Qt 富文本同时保留 pixelSize 与 pointSize 时 px 覆盖 pt
+                const double px = parsePxValue(convertUnits(val), baseFontPx);
+                if (px > 0.0) val = formatPx(px);
+                else continue;
+            } else if (prop == QLatin1String("line-height")) {
+                static const QRegularExpression unitlessRe(QStringLiteral("^([0-9]*\\.?[0-9]+)$"));
+                static const QRegularExpression pctRe(QStringLiteral("^([0-9]*\\.?[0-9]+)\\s*%$"));
+                static const QRegularExpression emRe(QStringLiteral("^([0-9]*\\.?[0-9]+)\\s*(?:em|rem)$"),
+                                                     QRegularExpression::CaseInsensitiveOption);
+                const QRegularExpressionMatch um = unitlessRe.match(val);
+                const QRegularExpressionMatch pm = pctRe.match(val);
+                const QRegularExpressionMatch em = emRe.match(val);
+                if (val.compare(QStringLiteral("normal"), Qt::CaseInsensitive) == 0)
+                    continue;
+                if (um.hasMatch())
+                    val = formatPx(um.captured(1).toDouble() * ruleFontPx);
+                else if (pm.hasMatch())
+                    val = formatPx(pm.captured(1).toDouble() / 100.0 * ruleFontPx);
+                else if (em.hasMatch())
+                    val = formatPx(em.captured(1).toDouble() * ruleFontPx);
+                // 已是 px 的保留原值；其余单位交给 Qt 忽略
+            } else {
+                val = convertUnits(val);
+            }
 
             if (prop == QLatin1String("background")) {
                 if (val.contains(QStringLiteral("url("), Qt::CaseInsensitive)
@@ -2567,17 +2702,25 @@ QString adaptCustomCss(const QString &rawCss, QMarginsF *pageMarginsMm)
             || t == QLatin1String("tfoot") || t == QLatin1String("tr"))
             return {};
         if (t == QLatin1String("img") || t == QLatin1String("figure")) return {};
+        // HTML 标题标签在 Qt 富文本中会被内置字号缩放覆盖，渲染时改写为 .h1~.h6 段落
+        if (t == QLatin1String("h1")) return { QStringLiteral(".h1") };
+        if (t == QLatin1String("h2")) return { QStringLiteral(".h2") };
+        if (t == QLatin1String("h3")) return { QStringLiteral(".h3") };
+        if (t == QLatin1String("h4")) return { QStringLiteral(".h4") };
+        if (t == QLatin1String("h5")) return { QStringLiteral(".h5") };
+        if (t == QLatin1String("h6")) return { QStringLiteral(".h6") };
         static const QSet<QString> passthrough = {
             QStringLiteral("a"), QStringLiteral("hr"), QStringLiteral("p"), QStringLiteral("ul"),
             QStringLiteral("ol"), QStringLiteral("li"), QStringLiteral("sup"), QStringLiteral("sub"),
-            QStringLiteral("h1"), QStringLiteral("h2"), QStringLiteral("h3"), QStringLiteral("h4"),
-            QStringLiteral("h5"), QStringLiteral("h6"), QStringLiteral("b"), QStringLiteral("strong"),
+            QStringLiteral("b"), QStringLiteral("strong"),
             QStringLiteral("i"), QStringLiteral("em"), QStringLiteral("del"), QStringLiteral("s"),
             QStringLiteral("small"), QStringLiteral("mark")
         };
         if (passthrough.contains(t)) return { t };
         // 渲染器自身生成的内部类名（自带模板 / 用户自写 Qt 子集 CSS 时直接放行）
         static const QSet<QString> internalClasses = {
+            QStringLiteral(".h1"), QStringLiteral(".h2"), QStringLiteral(".h3"),
+            QStringLiteral(".h4"), QStringLiteral(".h5"), QStringLiteral(".h6"),
             QStringLiteral(".strike"), QStringLiteral(".quote"), QStringLiteral(".qbar"),
             QStringLiteral(".qbody"), QStringLiteral(".qbar2"), QStringLiteral(".qbody2"),
             QStringLiteral(".codebox"), QStringLiteral(".codehead"), QStringLiteral(".codecell"),
@@ -2644,7 +2787,7 @@ QString adaptCustomCss(const QString &rawCss, QMarginsF *pageMarginsMm)
 }
 
 bool writeTextPdf(const QString &outPath, const QString &html, const QString &css, QString *error,
-                  const QMarginsF &pageMarginsMm)
+                  const QMarginsF &pageMarginsMm, bool typoraStyle)
 {
     QDir().mkpath(QFileInfo(outPath).absolutePath());
     QPdfWriter writer(outPath);
@@ -2662,8 +2805,9 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
     // 手动分页绘制：QTextDocument::print 会额外叠加约 2cm 页边距，
     // 改为按 writer 的可用区域分页，由页面设置精确控制上下左右留白。
     const QRect paintRect = writer.pageLayout().paintRectPixels(writer.resolution());
-    const qreal footerHeight = 24.0;
+    const qreal footerHeight = typoraStyle ? 0.0 : 24.0;
     const QSizeF pageSize(paintRect.width(), qMax(200, paintRect.height() - int(footerHeight)));
+    const qreal listIndentWidth = typoraStyle ? 30.0 : 22.0;
 
     // 分页优化：代码块尽量不被拦腰截断，标题不单独留在页尾
     struct BlockInfo {
@@ -2671,6 +2815,10 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
         int headingLevel = 0;
         bool empty = true;
         QString text;
+        qreal bottomMargin = 0.0;
+        bool inList = false;
+        int listIndent = 0;
+        bool isHr = false;
     };
     struct TableInfo {
         qreal top = 0.0;
@@ -2684,26 +2832,134 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
         int headingCount = 0;
     };
 
-    auto collectHeadings = [](const QString &source, QVector<int> *out) {
-        out->clear();
-        const int n = source.size();
-        int i = 0;
-        while (i < n) {
-            const int pos = source.indexOf(QStringLiteral("<h"), i);
-            if (pos < 0) break;
-            if (pos + 2 < n && source.at(pos + 2).isDigit()
-                && source.at(pos + 2) >= QLatin1Char('1') && source.at(pos + 2) <= QLatin1Char('6')) {
-                const QChar after = pos + 3 < n ? source.at(pos + 3) : QLatin1Char('>');
-                if (after == QLatin1Char('>') || after.isSpace()) {
-                    const int end = source.indexOf(QLatin1Char('>'), pos + 2);
-                    if (end > pos) {
-                        out->append(pos);
-                        i = end + 1;
-                        continue;
+    // Qt 富文本会忽略 <h1>~<h5> 上的 CSS 字号（被内置 FontSizeAdjustment 覆盖），
+    // 这里统一改写为 <p class="hN">，并用 ASCII 隐藏锚点 header-nX 生成可解析的 PDF
+    // 命名目标；目录里的 [标题](#锚点) 链接会改写到对应的 header-nX，实现点击跳转。
+    QVector<QPair<int, QString>> headingInfos;
+    QHash<QString, QString> slugToAnchor;
+    auto normalizeHeadings = [&](const QString &src) -> QString {
+        static const QRegularExpression hRe(
+            QStringLiteral("<h([1-6])(?:\\s[^>]*)?>(.*?)</h\\1>"),
+            QRegularExpression::DotMatchesEverythingOption
+                | QRegularExpression::CaseInsensitiveOption);
+        auto plainFromHtml = [](QString s) -> QString {
+            s.remove(QRegularExpression(QStringLiteral("<[^>]*>")));
+            s.replace(QStringLiteral("&amp;"), QStringLiteral("&"));
+            s.replace(QStringLiteral("&lt;"), QStringLiteral("<"));
+            s.replace(QStringLiteral("&gt;"), QStringLiteral(">"));
+            s.replace(QStringLiteral("&quot;"), QStringLiteral("\""));
+            s.replace(QStringLiteral("&#39;"), QStringLiteral("'"));
+            s.replace(QStringLiteral("&nbsp;"), QStringLiteral(" "));
+            return s.simplified();
+        };
+        // GitHub / Typora 风格标题锚点：去除标点、空格转连字符、英文转小写
+        auto slugify = [](const QString &plain) -> QString {
+            const QString s = plain.trimmed().toLower();
+            QString out;
+            bool lastDash = false;
+            for (const QChar ch : s) {
+                if (ch.isLetterOrNumber() || ch == QLatin1Char('_') || ch == QLatin1Char('-')) {
+                    out += ch;
+                    lastDash = (ch == QLatin1Char('-'));
+                } else if (ch.isSpace()) {
+                    if (!out.isEmpty() && !lastDash) {
+                        out += QLatin1Char('-');
+                        lastDash = true;
                     }
                 }
             }
-            i = pos + 2;
+            while (out.endsWith(QLatin1Char('-'))) out.chop(1);
+            return out;
+        };
+        headingInfos.clear();
+        slugToAnchor.clear();
+        QHash<QString, int> slugCounts;
+        QString out;
+        out.reserve(src.size() + 128);
+        int last = 0;
+        int ordinal = 0;
+        auto it = hRe.globalMatch(src);
+        while (it.hasNext()) {
+            const QRegularExpressionMatch m = it.next();
+            out += src.mid(last, m.capturedStart() - last);
+            const int level = qBound(1, m.captured(1).toInt(), 6);
+            const QString inner = m.captured(2);
+            const QString plain = plainFromHtml(inner);
+            const QString anchorId = QStringLiteral("header-n%1").arg(ordinal);
+            ++ordinal;
+            headingInfos.append(qMakePair(level, plain));
+            const QString slug = slugify(plain);
+            if (!slug.isEmpty()) {
+                const int dup = slugCounts.value(slug, 0);
+                const QString unique = dup == 0
+                    ? slug : slug + QLatin1Char('-') + QString::number(dup);
+                slugCounts.insert(slug, dup + 1);
+                if (!slugToAnchor.contains(unique)) slugToAnchor.insert(unique, anchorId);
+                if (!slugToAnchor.contains(slug)) slugToAnchor.insert(slug, anchorId);
+            }
+            if (!plain.isEmpty() && !slugToAnchor.contains(plain))
+                slugToAnchor.insert(plain, anchorId);
+            out += QStringLiteral("<p class=\"h%1\"><a name=\"%2\"></a>%3</p>")
+                       .arg(level).arg(anchorId, inner);
+            last = m.capturedEnd();
+        }
+        out += src.mid(last);
+
+        // 把目录等内部链接 href="#旧锚点" 改写为可解析的 ASCII 命名目标
+        static const QRegularExpression hrefRe(QStringLiteral("href=\"#([^\"]+)\""));
+        QString rewritten;
+        int hlast = 0;
+        auto hit = hrefRe.globalMatch(out);
+        while (hit.hasNext()) {
+            const QRegularExpressionMatch hm = hit.next();
+            const QString key = hm.captured(1);
+            QString target = slugToAnchor.value(key);
+            if (target.isEmpty()) target = slugToAnchor.value(slugify(key));
+            rewritten += out.mid(hlast, hm.capturedStart() - hlast);
+            if (!target.isEmpty())
+                rewritten += QStringLiteral("href=\"#") + target + QStringLiteral("\"");
+            else
+                rewritten += hm.captured(0);
+            hlast = hm.capturedEnd();
+        }
+        rewritten += out.mid(hlast);
+        return rewritten;
+    };
+
+    auto applyHeadingLevels = [&](QTextDocument &doc) {
+        int idx = 0;
+        for (QTextBlock b = doc.begin(); b.isValid() && idx < headingInfos.size(); b = b.next()) {
+            const QString text = b.text().simplified();
+            if (text.isEmpty()) continue;
+            if (text != headingInfos.at(idx).second) continue;
+            const int level = headingInfos.at(idx).first;
+            if (b.blockFormat().headingLevel() != level) {
+                QTextBlockFormat bf = b.blockFormat();
+                bf.setHeadingLevel(level);
+                QTextCursor c(b);
+                c.setBlockFormat(bf);
+            }
+            ++idx;
+        }
+    };
+
+    auto collectHeadings = [](const QString &source, QVector<int> *out) {
+        out->clear();
+        const QString needle = QStringLiteral("<p class=\"h");
+        int i = 0;
+        while (i < source.size()) {
+            const int pos = source.indexOf(needle, i);
+            if (pos < 0) break;
+            const int digitPos = pos + needle.size();
+            if (digitPos + 1 < source.size() && source.at(digitPos + 1) == QLatin1Char('"')) {
+                const QChar c = source.at(digitPos);
+                if (c >= QLatin1Char('1') && c <= QLatin1Char('6')) {
+                    out->append(pos);
+                    i = digitPos + 2;
+                    continue;
+                }
+            }
+            i = pos + needle.size();
         }
     };
 
@@ -2728,7 +2984,8 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
             if (!it.fragment().isValid()) continue;
             const QString family = it.fragment().charFormat().font().family();
             if (family.contains(QStringLiteral("Consolas"), Qt::CaseInsensitive)
-                || family.contains(QStringLiteral("Courier"), Qt::CaseInsensitive))
+                || family.contains(QStringLiteral("Courier"), Qt::CaseInsensitive)
+                || family.contains(QStringLiteral("Lucida Console"), Qt::CaseInsensitive))
                 return true;
         }
         return false;
@@ -2739,7 +2996,9 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
         QTextDocument probe;
         probe.setDefaultStyleSheet(css);
         probe.setDocumentMargin(0);
+        probe.setIndentWidth(listIndentWidth);
         probe.setHtml(sourceHtml);
+        applyHeadingLevels(probe);
         probe.setPageSize(pageSize);
         Q_UNUSED(probe.pageCount());
         QAbstractTextDocumentLayout *layout = probe.documentLayout();
@@ -2750,8 +3009,17 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
             BlockInfo info;
             info.rect = layout->blockBoundingRect(b);
             info.headingLevel = b.blockFormat().headingLevel();
-            info.empty = b.text().trimmed().isEmpty();
+            QString plainText = b.text();
+            plainText.remove(QChar(0x2028));
+            plainText.remove(QChar(0x2029));
+            info.empty = plainText.trimmed().isEmpty();
             info.text = b.text();
+            info.bottomMargin = b.blockFormat().bottomMargin();
+            if (QTextList *list = b.textList()) {
+                info.inList = true;
+                info.listIndent = list->format().indent();
+            }
+            info.isHr = b.blockFormat().hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth);
             QTextCursor cursor(b);
             QTextTable *table = cursor.currentTable();
             if (table && table->columns() == 1 && isMonoBlock(b)) {
@@ -2782,7 +3050,17 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
         return result;
     };
 
-    const QString sourceHtml = html;
+    QString rawHtml = html;
+    if (typoraStyle) {
+        // Typora 导出首页正文从页面顶部留出约 15pt 的版心顶部间距（Qt 会忽略首块 margin-top）
+        static const QString bodyTag = QStringLiteral("<body>");
+        const int bodyPos = rawHtml.indexOf(bodyTag, 0, Qt::CaseInsensitive);
+        if (bodyPos >= 0) {
+            rawHtml.insert(bodyPos + bodyTag.size(),
+                           QStringLiteral("<p class=\"ty-top\">&nbsp;</p>"));
+        }
+    }
+    const QString sourceHtml = normalizeHeadings(rawHtml);
     QVector<int> headingPositions;
     QVector<int> codeboxPositions;
     collectHeadings(sourceHtml, &headingPositions);
@@ -2805,8 +3083,13 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
                 if (scan.blocks.at(bi).headingLevel <= 0) continue;
                 const int curH = scan.headingOrdinal.at(bi);
                 int next = bi + 1;
-                while (next < blockCount && scan.blocks.at(next).empty) ++next;
-                if (next >= blockCount) continue;
+                bool barrier = false;
+                while (next < blockCount && scan.blocks.at(next).empty) {
+                    // 分隔线是允许断页的边界，标题无需跟随分隔线之后的内容
+                    if (scan.blocks.at(next).isHr) { barrier = true; break; }
+                    ++next;
+                }
+                if (barrier || next >= blockCount) continue;
                 const int pHead = pageIndexOf(scan.blocks.at(bi).rect.top());
                 const int pNext = pageIndexOf(scan.blocks.at(next).rect.top());
                 const qreal localTop = scan.blocks.at(bi).rect.top() - pHead * pageH;
@@ -2816,26 +3099,48 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
                 else
                     firstLineHeight = 20.0;
                 const qreal pageEnd = (pHead + 1) * pageH;
+                const BlockInfo &nb = scan.blocks.at(next);
+                qreal groupBottom = nb.rect.bottom();
+                qreal groupMargin = nb.bottomMargin;
+                if (nb.inList) {
+                    // 标题后的列表首项（含其嵌套子项）作为保持整体，避免标题与列表首段分离
+                    for (int k = next + 1; k < blockCount; ++k) {
+                        const BlockInfo &kb = scan.blocks.at(k);
+                        if (kb.empty) continue;
+                        if (!kb.inList || kb.listIndent <= nb.listIndent) break;
+                        groupBottom = qMax(groupBottom, kb.rect.bottom());
+                        groupMargin = kb.bottomMargin;
+                    }
+                }
+                const bool blockOnSamePage = groupBottom <= pageEnd + 0.5;
+                const bool marginOverflow = blockOnSamePage
+                    && groupMargin > 0.5
+                    && groupBottom + groupMargin > pageEnd + 0.5;
+                const bool listGroupOverflow = nb.inList && groupBottom > pageEnd + 0.5;
                 const bool nextOnLaterPage = pNext > pHead
-                    || (scan.blocks.at(next).rect.top() + firstLineHeight > pageEnd + 0.5);
+                    || (nb.rect.top() + firstLineHeight > pageEnd + 0.5)
+                    || marginOverflow || listGroupOverflow;
                 if (!nextOnLaterPage || localTop <= 2.0) continue;
                 int targetH = curH;
                 int prev = bi - 1;
                 while (prev >= 0) {
-                    if (scan.blocks.at(prev).empty) { --prev; continue; }
+                    // 遇到空块（分隔线 / 图片空段 / 分页标记）时不再向上方标题回溯
+                    if (scan.blocks.at(prev).empty) break;
                     if (scan.blocks.at(prev).headingLevel <= 0) break;
                     if (pageIndexOf(scan.blocks.at(prev).rect.top()) != pHead) break;
                     const int prevH = scan.headingOrdinal.at(prev);
                     if (prevH >= 0) targetH = prevH;
                     --prev;
                 }
-                if (targetH >= 0 && targetH < markHeading->size())
+                if (targetH >= 0 && targetH < markHeading->size()) {
                     (*markHeading)[targetH] = true;
+                }
             }
         }
 
         // 2) 代码块跨页时，若整体能放入一页，则连同上方的标题一起移到下一页
-        if (codeboxPositions.size() == scan.tables.size()) {
+        //    内置 Typora 版式与 Typora 导出一致，允许大代码块自然跨页拆分
+        if (!typoraStyle && codeboxPositions.size() == scan.tables.size()) {
             for (int ti = 0; ti < scan.tables.size(); ++ti) {
                 const TableInfo &t = scan.tables.at(ti);
                 const qreal total = t.bottom - t.top;
@@ -2933,7 +3238,7 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
     };
 
     bool changed = true;
-    for (int round = 0; round < 2 && changed; ++round) {
+    for (int round = 0; round < 8 && changed; ++round) {
         changed = false;
         const QVector<int> hs = QVector<int>(brokenHeadings.begin(), brokenHeadings.end());
         for (int h : hs) {
@@ -2947,12 +3252,16 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
                 break;
             }
             if (headingPage < 0) continue;
-            if (freeSpaceBeforePage(currentScan, headingPage) < headingHeight + 36.0)
+            if (freeSpaceBeforePage(currentScan, headingPage) < headingHeight + 50.0)
                 continue;
             brokenHeadings.remove(h);
             const QString testHtml = buildHtml();
             const LayoutScan testScan = scanHtml(testHtml);
-            if (hasLayoutIssue(testScan)) {
+            QVector<bool> th;
+            QVector<bool> tc;
+            findBreaks(testScan, &th, &tc);
+            const bool stillNeeded = (h >= 0 && h < th.size() && th.at(h));
+            if (stillNeeded) {
                 brokenHeadings.insert(h);
             } else {
                 finalHtml = testHtml;
@@ -2984,7 +3293,9 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
     QTextDocument doc;
     doc.setDefaultStyleSheet(css);
     doc.setDocumentMargin(0);   // 页边距统一由页面设置控制，避免叠加默认文档边距
+    doc.setIndentWidth(listIndentWidth);
     doc.setHtml(finalHtml);
+    applyHeadingLevels(doc);
     doc.setPageSize(pageSize);
 
     const int pageCount = qMax(1, doc.pageCount());
@@ -2993,6 +3304,7 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
     const qreal pageHeightPt = writer.pageLayout().fullRectPoints().height();
     const qreal topMarginPt = paintRect.top() * 72.0 / qMax(1, writer.resolution());
     QVector<PdfOutlineEntry> outlineEntries;
+    QVector<QPair<int, QRectF>> headingBorderRects;
     {
         QAbstractTextDocumentLayout *layout = doc.documentLayout();
         for (QTextBlock b = doc.begin(); b.isValid(); b = b.next()) {
@@ -3003,6 +3315,8 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
             const QRectF rect = layout->blockBoundingRect(b);
             int page = int(std::floor(rect.top() / pageSize.height() + 0.0001));
             page = qBound(0, page, pageCount - 1);
+            if (typoraStyle && (level == 1 || level == 2))
+                headingBorderRects.append(qMakePair(page, rect));
             const qreal localTop = rect.top() - page * pageSize.height();
             const qreal yFromTop = topMarginPt + localTop * 72.0 / qMax(1, writer.resolution());
             const qreal destY = qBound(0.0, pageHeightPt - yFromTop, pageHeightPt);
@@ -3034,13 +3348,28 @@ bool writeTextPdf(const QString &outPath, const QString &html, const QString &cs
                          QRectF(0, page * pageSize.height(), pageSize.width(), pageSize.height()));
         painter.restore();
 
-        painter.save();
-        painter.setFont(footerFont);
-        painter.setPen(QColor(QStringLiteral("#8a98a8")));
-        const QString footer = QStringLiteral("%1 / %2").arg(page + 1).arg(pageCount);
-        painter.drawText(QRectF(0, pageSize.height() + 3, pageSize.width() - 2, footerHeight - 4),
-                         Qt::AlignRight | Qt::AlignVCenter, footer);
-        painter.restore();
+        if (typoraStyle) {
+            // Typora 一、二级标题底部有 1px 浅灰分隔线（Qt 富文本不支持单边边框，单独绘制）
+            painter.save();
+            painter.setPen(QPen(QColor(QStringLiteral("#eeeeee")), 1.0));
+            for (const auto &hb : headingBorderRects) {
+                if (hb.first != page) continue;
+                const qreal y = hb.second.bottom() - page * pageSize.height();
+                if (y < 0.0 || y > pageSize.height()) continue;
+                painter.drawLine(QPointF(0.0, y), QPointF(pageSize.width(), y));
+            }
+            painter.restore();
+        }
+
+        if (!typoraStyle) {
+            painter.save();
+            painter.setFont(footerFont);
+            painter.setPen(QColor(QStringLiteral("#8a98a8")));
+            const QString footer = QStringLiteral("%1 / %2").arg(page + 1).arg(pageCount);
+            painter.drawText(QRectF(0, pageSize.height() + 3, pageSize.width() - 2, footerHeight - 4),
+                             Qt::AlignRight | Qt::AlignVCenter, footer);
+            painter.restore();
+        }
     }
     painter.end();
 

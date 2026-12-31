@@ -574,6 +574,7 @@ exit 0
 struct ResolvedCss {
     QString css;
     QMarginsF margins = QMarginsF(12, 12, 12, 12);
+    bool builtinTypora = false;   // 未使用任何 CSS 文件时的内置 Typora 版式
 };
 
 ResolvedCss cssForFileCore(const QString &sourcePath, const QString &selectedCssPath)
@@ -603,6 +604,9 @@ ResolvedCss cssForFileCore(const QString &sourcePath, const QString &selectedCss
     if (userCss.trimmed().isEmpty()) {
         ResolvedCss result;
         result.css = PdfDocument::defaultCss();
+        // 与 Typora 默认导出页面几何一致（A4、左右约 18.4mm、上下约 10mm）
+        result.margins = QMarginsF(18.45, 6.04, 18.25, 10.0);
+        result.builtinTypora = true;
         return result;
     }
     // 磁盘上的 CSS（用户所选、同目录或自带模板）作为主题来源：
@@ -611,7 +615,7 @@ ResolvedCss cssForFileCore(const QString &sourcePath, const QString &selectedCss
     // “换了 CSS 但 PDF 看起来没变化”。
     ResolvedCss result;
     const QString adapted = PdfDocument::adaptCustomCss(userCss, &result.margins);
-    result.css = PdfDocument::structuralCss();
+    result.css = PdfDocument::structuralCss(adapted);
     if (!adapted.trimmed().isEmpty())
         result.css += QLatin1Char('\n') + adapted;
     return result;
@@ -662,7 +666,8 @@ QString convertFileCore(const QString &rawPath, const QString &selectedCssPath, 
             QByteArray xml;
             if (extractDocxDocumentXml(convertSource, &xml)) {
                 error.clear();
-                ok = PdfDocument::writeTextPdf(outPath, docxXmlToHtml(xml), css, &error, pdfMargins);
+                ok = PdfDocument::writeTextPdf(outPath, docxXmlToHtml(xml), css, &error, pdfMargins,
+                                               resolvedCss.builtinTypora);
                 if (!ok && error.isEmpty()) error = pdfTr("生成 PDF 失败");
             } else {
                 error = pdfTr("无法读取 DOCX 文档内容");
@@ -677,18 +682,22 @@ QString convertFileCore(const QString &rawPath, const QString &selectedCssPath, 
         if (!readTextFile(sourcePath, &html))
             error = pdfTr("无法读取文本内容");
         else
-            ok = PdfDocument::writeTextPdf(outPath, html, css, &error, pdfMargins);
+            ok = PdfDocument::writeTextPdf(outPath, html, css, &error, pdfMargins,
+                                           resolvedCss.builtinTypora);
     } else if (suffix == QLatin1String("md") || suffix == QLatin1String("markdown")) {
         QString markdown;
         if (!readTextFile(sourcePath, &markdown))
             error = pdfTr("无法读取文本内容");
         else
-            ok = PdfDocument::writeTextPdf(outPath, PdfDocument::markdownToHtml(markdown), css, &error, pdfMargins);
+            ok = PdfDocument::writeTextPdf(outPath,
+                                           PdfDocument::markdownToHtml(markdown, resolvedCss.builtinTypora),
+                                           css, &error, pdfMargins, resolvedCss.builtinTypora);
     } else {
         QString text;
         if (!readTextFile(sourcePath, &text))
             return pdfTr("✗ %1：无法转换（不支持的文件类型）").arg(info.fileName());
-        ok = PdfDocument::writeTextPdf(outPath, PdfDocument::plainTextToHtml(text), css, &error, pdfMargins);
+        ok = PdfDocument::writeTextPdf(outPath, PdfDocument::plainTextToHtml(text), css, &error,
+                                       pdfMargins, resolvedCss.builtinTypora);
     }
 
     if (!ok) {
@@ -714,7 +723,8 @@ protected:
     void run() override
     {
         int succeeded = 0;
-        for (int i = 0; i < paths_.size(); ++i) {
+        const int total = paths_.size();
+        for (int i = 0; i < total; ++i) {
             if (isInterruptionRequested()) break;
             bool ok = false;
             const QString message = convertFileCore(paths_.at(i), cssPath_, &ok);
@@ -725,7 +735,6 @@ protected:
                 }, Qt::QueuedConnection);
             }
         }
-        const int total = paths_.size();
         if (receiver_) {
             QMetaObject::invokeMethod(receiver_, [cb = onFinished_, succeeded, total]{
                 if (cb) cb(succeeded, total);
