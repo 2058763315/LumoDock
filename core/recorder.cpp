@@ -887,7 +887,6 @@ bool GifRecorder::runInternal(qint64 *durationMs, QString *error)
 namespace {
 
 constexpr int kReplayMaxSide = 1920;   // 回溯画面最大边，限制内存与压缩开销
-constexpr int kReplayJpegQuality = 75;
 
 struct ReplayFrame {
     qint64 tsMs = 0;
@@ -1159,6 +1158,8 @@ void ReplayBuffer::run()
         clock.start();
         const int fps = qBound(5, options_.fps, 30);
         const int frameMs = qMax(1, 1000 / fps);
+        const int jpegQuality = options_.quality <= 0 ? 60
+                              : options_.quality >= 2 ? 88 : 75;
         // 内存中保留最长回溯时长（默认 60 秒，覆盖 1 分钟选项）再留一点余量
         const qint64 keepMs = qint64(qBound(10, options_.seconds, 120)) * 1000 + 1500;
         qint64 lastTs = -1;
@@ -1339,7 +1340,7 @@ void ReplayBuffer::run()
             {
                 QBuffer buffer(&jpeg);
                 buffer.open(QIODevice::WriteOnly);
-                if (!frame.save(&buffer, "JPG", kReplayJpegQuality)) continue;
+                if (!frame.save(&buffer, "JPG", jpegQuality)) continue;
             }
             ReplayFrame rf;
             rf.tsMs = frameNow;

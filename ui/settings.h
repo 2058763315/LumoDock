@@ -70,6 +70,7 @@ signals:
     void recordHotkeyChanged(const QString &seq);  // 录屏的全局热键
     void recordDelayChanged(int seconds);          // 延时录制（秒，0~10）
     void replayEnabledChanged(bool on);            // 回溯录制开关（后台缓冲）
+    void replayOptionsChanged();                   // 回溯录制帧率 / 画质变更
     void pickerHotkeyChanged(const QString &seq);  // 取色器的全局热键
     void gifHotkeyChanged(const QString &seq);     // GIF 录制的全局热键
     void cleanupRequested();                       // 自动清理：用户确认立即按上限裁剪
@@ -195,6 +196,8 @@ private:
     QLineEdit *gifHotkeyLine_ = nullptr;            // GIF 录制热键编辑器内部的输入框
     QLabel *gifHotkeyHint_ = nullptr;               // GIF 录制热键独立的提示层
     QCheckBox *replayCheck_ = nullptr;              // 回溯录制开关
+    QButtonGroup *replayFpsGroup_ = nullptr;        // 回溯录制帧率
+    QButtonGroup *replayQualityGroup_ = nullptr;    // 回溯录制画质
     QLabel *recordPathLabel_ = nullptr;             // 录像保存目录（二级设置行）
     QString recordPathFull_;                        // 未省略的完整路径
     QWidget *micDeviceBox_ = nullptr;               // 麦克风设备列表（二级设置）

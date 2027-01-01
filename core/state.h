@@ -73,6 +73,8 @@ struct SavedState {
     QString recordFolder;                     // 录像保存目录（空 = data/Recordings）
     int    recordDelaySec         = 3;        // 延时录制：开始前屏幕中央倒数（秒，0~10）
     bool   replayEnabled          = false;    // 回溯录制：后台保留最近一段时间的画面（最多 1 分钟）
+    int    replayFps              = 12;       // 回溯录制帧率上限：12 / 15 / 24 / 30
+    int    replayQuality          = 1;        // 回溯录制画质：0 标准 / 1 高清 / 2 超清
     int    ocrLanguage            = 0;        // 文字识别语言：0 自动（跟随系统）/ 1 中文 / 2 英文
     QString translateProvider     = QStringLiteral("baidu");  // 翻译服务：baidu 百度 / deepl DeepL
     QString translateAppId        = builtinTranslateAppId();  // 百度翻译开放平台 appid（默认内置）

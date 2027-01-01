@@ -1241,6 +1241,8 @@ void SettingsDialog::syncFromState()
     if (colorLimitEdit_) colorLimitEdit_->setText(QString::number(store_->state.colorHistoryLimit));
     if (recordDelayEdit_) recordDelayEdit_->setText(QString::number(qBound(0, store_->state.recordDelaySec, 10)));
     syncCheck(replayCheck_, store_->state.replayEnabled);
+    syncSegmented(replayFpsGroup_, store_->state.replayFps);
+    syncSegmented(replayQualityGroup_, store_->state.replayQuality);
     refreshUsageModeButton();
     if (auto *styleBtn = static_cast<ModePickerButton *>(styleButton_))
         styleBtn->setModeText(LineTheme::byId(store_->state.theme).name);
@@ -2130,6 +2132,7 @@ void SettingsDialog::buildRecord(QVBoxLayout *root)
         return container;
     };
 
+    QVBoxLayout *pageRoot = root;
     root = addSectionCard(root);
     const QString muted = QStringLiteral("color:%1;font-size:12px;")
         .arg(UiMode::pick(QStringLiteral("#6B7788"), QStringLiteral("#9AA5B8")));
@@ -2310,26 +2313,6 @@ void SettingsDialog::buildRecord(QVBoxLayout *root)
         connect(edit, &QLineEdit::editingFinished, this, [this]{ applyRecordDelayEdit(); });
     }
 
-    // 回溯录制：后台保留最近 1 分钟内的画面与声音，保存时从快捷菜单 / 托盘选择时长
-    {
-        auto *row = new QHBoxLayout;
-        row->setContentsMargins(0, 0, 0, 0);
-        auto *lab = new QLabel(tr("回溯录制"), this);
-        lab->setObjectName(QStringLiteral("rowLabel"));
-        lab->setToolTip(tr("开启后在后台保留最近 1 分钟内的画面与声音，点击快捷菜单或托盘「工具栏 → 回溯录制」选择时长即可保存"));
-        row->addWidget(lab);
-        row->addStretch(1);
-        replayCheck_ = new ToggleSwitch(this);
-        replayCheck_->setChecked(store_->state.replayEnabled);
-        row->addWidget(replayCheck_);
-        addRow(row);
-        connect(replayCheck_, &QCheckBox::toggled, this, [this](bool on){
-            store_->state.replayEnabled = on;
-            store_->save();
-            emit replayEnabledChanged(on);
-        });
-    }
-
     // 保存位置：主行只放标题与「更改」，路径作为二级设置单独一行（往里收）
     {
         auto folderPath = [this]{
@@ -2389,6 +2372,80 @@ void SettingsDialog::buildRecord(QVBoxLayout *root)
     hint->setStyleSheet(QStringLiteral("QLabel{color:%1;font-size:12px;}")
         .arg(UiMode::pick(QStringLiteral("#7D8797"), QStringLiteral("#8B95A8"))));
     root->addWidget(hint);
+
+    // 回溯录制单独成框：开关、帧率与画质
+    root = pageRoot;
+    root->addWidget(makeSectionTitle(tr("回溯录制"), this));
+    root = addSectionCard(root);
+
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("回溯录制"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("开启后在后台保留最近 1 分钟内的画面与声音，点击快捷菜单或托盘「工具栏 → 回溯录制」选择时长即可保存"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        replayCheck_ = new ToggleSwitch(this);
+        replayCheck_->setChecked(store_->state.replayEnabled);
+        row->addWidget(replayCheck_);
+        addRow(row);
+        connect(replayCheck_, &QCheckBox::toggled, this, [this](bool on){
+            store_->state.replayEnabled = on;
+            store_->save();
+            emit replayEnabledChanged(on);
+        });
+    }
+
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("帧率"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("回溯录制每秒保留的帧数；帧率越高越流畅，占用也越大"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        replayFpsGroup_ = makeSegmented(row, this,
+            {{QStringLiteral("12"), 12}, {QStringLiteral("15"), 15},
+             {QStringLiteral("24"), 24}, {QStringLiteral("30"), 30}},
+            store_->state.replayFps);
+        addRow(row);
+        connect(replayFpsGroup_, &QButtonGroup::idClicked, this, [this](int id){
+            const int fps = replayFpsGroup_->button(id)->property("segData").toInt();
+            if (store_->state.replayFps == fps) return;
+            store_->state.replayFps = fps;
+            store_->save();
+            emit replayOptionsChanged();
+        });
+    }
+
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("画质"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("回溯录制画质：标准更省内存，高清均衡，超清更清晰"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        replayQualityGroup_ = makeSegmented(row, this,
+            {{tr("标准"), 0}, {tr("高清"), 1}, {tr("超清"), 2}},
+            store_->state.replayQuality);
+        addRow(row);
+        connect(replayQualityGroup_, &QButtonGroup::idClicked, this, [this](int id){
+            const int quality = replayQualityGroup_->button(id)->property("segData").toInt();
+            if (store_->state.replayQuality == quality) return;
+            store_->state.replayQuality = quality;
+            store_->save();
+            emit replayOptionsChanged();
+        });
+    }
+
+    auto *replayHint = new QLabel(
+        tr("开启后在后台保留最近 1 分钟内的画面与声音；帧率与画质越高占用越大，修改后立即生效。"), this);
+    replayHint->setWordWrap(true);
+    replayHint->setStyleSheet(QStringLiteral("QLabel{color:%1;font-size:12px;}")
+        .arg(UiMode::pick(QStringLiteral("#7D8797"), QStringLiteral("#8B95A8"))));
+    root->addWidget(replayHint);
 }
 
 void SettingsDialog::refreshRecordPathLabel()
@@ -3022,6 +3079,9 @@ void SettingsDialog::buildFileConvert(QVBoxLayout *root)
         lab->setObjectName(QStringLiteral("rowLabel"));
         row->addWidget(lab);
         row->addStretch(1);
+        auto *resetBtn = new SettingsButton(tr("重置"), this);
+        resetBtn->setCursor(Qt::PointingHandCursor);
+        row->addWidget(resetBtn);
         auto *cssBtn = new SettingsButton(tr("选择CSS"), this);
         cssBtn->setCursor(Qt::PointingHandCursor);
         row->addWidget(cssBtn);
@@ -3031,6 +3091,13 @@ void SettingsDialog::buildFileConvert(QVBoxLayout *root)
         if (standardRowHeight_ > 0) container->setFixedHeight(standardRowHeight_);
         card->addWidget(container);
 
+        connect(resetBtn, &QPushButton::clicked, this, [this]{
+            if (store_) {
+                store_->state.pdfCssPath.clear();
+                store_->save();
+            }
+            updateConvertCssDisplay();
+        });
         connect(cssBtn, &QPushButton::clicked, this, [this]{
             const QString path = AppDialog::getOpenFileName(
                 this, tr("选择 CSS 样式文件"), QCoreApplication::applicationDirPath(),
@@ -3061,13 +3128,22 @@ void SettingsDialog::buildFileConvert(QVBoxLayout *root)
         card->addWidget(detailBox);
 
         connect(openFolderBtn, &QPushButton::clicked, this, [this]{
-            QString folder;
             const QString cssPath = store_ ? store_->state.pdfCssPath : QString();
-            if (!cssPath.isEmpty()) {
-                const QFileInfo info(cssPath);
-                if (info.exists()) folder = info.isDir() ? info.absoluteFilePath() : info.absolutePath();
+            if (cssPath.isEmpty()) {
+                QMessageBox::information(
+                    this, tr("未选择 CSS 样式"),
+                    tr("当前未选择 CSS 样式文件，请先点击「选择CSS」指定样式文件。"));
+                return;
             }
-            if (folder.isEmpty()) folder = QCoreApplication::applicationDirPath();
+            const QFileInfo info(cssPath);
+            if (!info.exists()) {
+                QMessageBox::information(
+                    this, tr("未找到 CSS 样式文件"),
+                    tr("未找到所选 CSS 样式文件：\n%1\n请重新选择或点击「重置」。")
+                        .arg(QDir::toNativeSeparators(cssPath)));
+                return;
+            }
+            const QString folder = info.isDir() ? info.absoluteFilePath() : info.absolutePath();
             QDir().mkpath(folder);
             QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
         });
@@ -3075,7 +3151,7 @@ void SettingsDialog::buildFileConvert(QVBoxLayout *root)
 
     // CSS 样式说明：与录屏 / 翻译底部说明一致，放在卡片内左顶格（一级设置左侧对齐）
     auto *cssHint = new QLabel(
-        tr("CSS 样式用于配置转 PDF 时文本、HTML 与 Markdown 的排版格式（字体、字号、颜色、标题与代码块等，Qt 富文本 CSS 子集）。默认未指定 CSS 样式，此时使用内置 Typora 风格排版；可点击「选择CSS」指定自定义样式文件，也可在原文件同目录放置 pdf.css。点击「在文件夹中打开」可打开当前 CSS 文件所在文件夹（未指定时为程序所在目录）。"),
+        tr("CSS 样式用于配置转 PDF 时文本、HTML 与 Markdown 的排版格式（字体、字号、颜色、标题与代码块等，Qt 富文本 CSS 子集）。默认未指定 CSS 样式，此时使用内置 Typora 风格排版；可点击「选择CSS」指定自定义样式文件，也可在原文件同目录放置 pdf.css。点击「重置」会恢复为未选择；点击「在文件夹中打开」可打开当前 CSS 文件所在文件夹，未选择时会弹窗提示。"),
         this);
     cssHint->setWordWrap(true);
     cssHint->setStyleSheet(muted);

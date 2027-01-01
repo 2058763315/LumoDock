@@ -807,6 +807,12 @@ void AppController::onSettings()
         connect(settings_, &SettingsDialog::replayEnabledChanged, this, [this](bool on){
             setReplayEnabled(on);
         });
+        // 回溯录制帧率 / 画质：已开启时立即重建缓冲以应用新参数
+        connect(settings_, &SettingsDialog::replayOptionsChanged, this, [this]{
+            if (!store_->state.replayEnabled) return;
+            stopReplayBuffer();
+            startReplayBuffer();
+        });
         // 文字渲染：立即把 hinting / 抗锯齿策略应用到所有已建窗口
         connect(settings_, &SettingsDialog::textRenderingChanged,
                 this, &AppController::applyTextRendering);
@@ -1564,8 +1570,8 @@ void AppController::startReplayBuffer()
     options.screenName = screen->name();
     options.physicalRect = Win32::toPhysical(screen->geometry(), screen->name());
     options.seconds = 60;   // 内存中保留最长 1 分钟，保存时再按所选时长截取
-    options.fps = 12;
-    options.quality = store_->state.recordQuality;
+    options.fps = qBound(5, store_->state.replayFps, 30);
+    options.quality = qBound(0, store_->state.replayQuality, 2);
     options.drawCursor = store_->state.recordCursor;
     options.systemAudio = store_->state.recordSystemAudio;
     options.microphoneDeviceId = store_->state.recordMicEnabled

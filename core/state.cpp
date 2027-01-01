@@ -192,6 +192,8 @@ QJsonObject toJson(const SavedState &s)
     o["RecordFolder"] = s.recordFolder;
     o["RecordDelaySec"] = s.recordDelaySec;
     o["ReplayEnabled"] = s.replayEnabled;
+    o["ReplayFps"] = s.replayFps;
+    o["ReplayQuality"] = s.replayQuality;
     o["OcrLanguage"] = s.ocrLanguage;
     o["TranslateProvider"] = s.translateProvider;
     o["TranslateAppId"] = s.translateAppId;
@@ -327,6 +329,8 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.recordFolder = o["RecordFolder"].toString();
     s.recordDelaySec = qBound(0, o["RecordDelaySec"].toInt(3), 10);
     s.replayEnabled = o["ReplayEnabled"].toBool(false);
+    s.replayFps = qBound(5, o["ReplayFps"].toInt(12), 30);
+    s.replayQuality = qBound(0, o["ReplayQuality"].toInt(1), 2);
     s.ocrLanguage = qBound(0, o["OcrLanguage"].toInt(0), 2);
     s.translateProvider = o["TranslateProvider"].toString(QStringLiteral("baidu"));
     // 旧版其余选项是占位项，升级后迁移到实际接入的 DeepL。
